@@ -271,7 +271,8 @@ def _rows_raw(t: Template, p: Principal, params: dict) -> list[dict]:
         reg = rows_for(_SIBLING(t, "contractor.kpi_register"), p, params)[0]
         e90 = reg["expiring_90_days"]; e30 = int(e90 * r.uniform(.25, .4))
         return [{"expired": reg["expired_enlistment"], "expiring_30_days": e30, "expiring_31_90_days": e90 - e30,
-                 "valid_beyond_90_days": reg["valid_enlistment"] - e90}]
+                 "valid_beyond_90_days": reg["valid_enlistment"] - e90,
+                 "validity_not_recorded": reg.get("validity_not_recorded", 0)}]
     if t.id == "contractor.contractors_vs_suppliers":     # same totals as the department-wise list
         out = []
         for d in rows_for(_SIBLING(t, "contractor.by_department"), p, params):

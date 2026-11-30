@@ -10,14 +10,14 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "q.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND q.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT count(*) AS inspections,
              count(DISTINCT q.project_id) AS works_inspected,
              count(*) FILTER (WHERE q.is_joint_visit) AS joint_visits,
-             count(*) FILTER (WHERE q.inspection_date >= current_date - 90) AS inspections_last_90_days
-      FROM jkpwd.quality_control q
+             count(*) FILTER (WHERE q.inspection_date > (SELECT max(q2.inspection_date) FROM jkpwd.quality_control_details q2 WHERE q2.inspection_date <= current_date) - 90) AS inspections_last_90_days
+      FROM jkpwd.quality_control_details q
       JOIN jkpwd.project p ON p.project_id = q.project_id
       WHERE true {{scope}} {{filters}}
     shape: scalar
@@ -25,8 +25,8 @@ templates:
       inspections: Inspections
       works_inspected: Works inspected
       joint_visits: Joint visits
-      inspections_last_90_days: Inspections (last 90 days)
-    answer: "{inspections} quality inspections have been recorded across {works_inspected} works, including {joint_visits} joint visits; {inspections_last_90_days} were in the last 90 days."
+      inspections_last_90_days: Inspections (last 90 days of data)
+    answer: "{inspections} quality inspections have been recorded across {works_inspected} works, including {joint_visits} joint visits; {inspections_last_90_days} were in the last 90 days of data."
 
   - id: quality.grade_distribution
     title: Overall quality grade distribution
@@ -36,15 +36,15 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "q.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND q.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
-      SELECT coalesce(g.grading_name, '(ungraded)') AS grade, count(*) AS inspections
-      FROM jkpwd.quality_control q
+      SELECT coalesce(nullif(g.grading_name, 'NA'), '(ungraded)') AS grade, count(*) AS inspections
+      FROM jkpwd.quality_control_details q
       JOIN jkpwd.project p ON p.project_id = q.project_id
       LEFT JOIN jkpwd.quality_grade_mst g ON g.grading_id = q.overall_grading
       WHERE true {{scope}} {{filters}}
-      GROUP BY g.grading_name
+      GROUP BY 1
       ORDER BY inspections DESC
       LIMIT :limit
     shape: table
@@ -61,12 +61,12 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "q.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND q.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT q.inspection_date::date AS inspection_date, p.project_title, d.division_name,
-             q.monitor_designation, coalesce(g.grading_name,'(ungraded)') AS grade
-      FROM jkpwd.quality_control q
+             q.monitor_designation, coalesce(nullif(g.grading_name,'NA'),'(ungraded)') AS grade
+      FROM jkpwd.quality_control_details q
       JOIN jkpwd.project p ON p.project_id = q.project_id
       LEFT JOIN jkpwd.division d ON d.division_id = p.division
       LEFT JOIN jkpwd.quality_grade_mst g ON g.grading_id = q.overall_grading
@@ -84,12 +84,12 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "q.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND q.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT to_char(date_trunc('month', q.inspection_date), 'YYYY-MM') AS month,
              count(*) AS inspections
-      FROM jkpwd.quality_control q
+      FROM jkpwd.quality_control_details q
       JOIN jkpwd.project p ON p.project_id = q.project_id
       WHERE q.inspection_date IS NOT NULL {{scope}} {{filters}}
       GROUP BY 1
@@ -116,9 +116,9 @@ templates:
     filters:
       project: "p.project_id = :project"
     sql: |
-      SELECT q.inspection_date, q.monitor_designation, coalesce(g.grading_name, '(ungraded)') AS grade,
+      SELECT q.inspection_date, q.monitor_designation, coalesce(nullif(g.grading_name, 'NA'), '(ungraded)') AS grade,
              q.is_joint_visit AS joint_visit
-      FROM jkpwd.quality_control q
+      FROM jkpwd.quality_control_details q
       JOIN jkpwd.project p ON p.project_id = q.project_id
       LEFT JOIN jkpwd.quality_grade_mst g ON g.grading_id = q.overall_grading
       WHERE true {{scope}} {{filters}}
@@ -142,7 +142,7 @@ templates:
       division: "p.division = :division"
       district: "p.district = :district"
       fy: "s.je_inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND s.je_inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
     sql: |
       SELECT count(*) FILTER (WHERE s.je_inspection_date IS NOT NULL AND s.aee_inspection_date IS NULL)              AS awaiting_aee_review,
              count(*) FILTER (WHERE s.aee_inspection_date IS NOT NULL AND s.ee_inspection_date IS NULL)              AS awaiting_ee_review,
@@ -171,13 +171,13 @@ templates:
       district: "p.district = :district"
       fy: "q.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND q.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
     sql: |
-      SELECT CASE WHEN p.infra_bridge IS NOT NULL THEN 'Bridges' WHEN p.infra_building IS NOT NULL THEN 'Buildings'
-                  WHEN p.infra_road IS NOT NULL THEN 'Roads' ELSE 'Other' END AS asset_type,
+      SELECT CASE WHEN coalesce(p.infra_bridge, 0) > 0 THEN 'Bridges' WHEN coalesce(p.infra_building, 0) > 0 THEN 'Buildings'
+                  WHEN coalesce(p.infra_road, 0) > 0 THEN 'Roads' ELSE 'Other' END AS asset_type,
              count(*) FILTER (WHERE g.grading_name ILIKE 'satisfactory') AS satisfactory,
              count(*) FILTER (WHERE g.grading_name ILIKE '%improvement%') AS requires_improvement,
              count(*) FILTER (WHERE g.grading_name ILIKE 'unsatisfactory') AS unsatisfactory,
              count(*) AS inspections
-      FROM jkpwd.quality_control q
+      FROM jkpwd.quality_control_details q
       JOIN jkpwd.project p ON p.project_id = q.project_id
       LEFT JOIN jkpwd.quality_grade_mst g ON g.grading_id = q.overall_grading
       WHERE true {{scope}} {{filters}}
@@ -204,10 +204,10 @@ templates:
       division: "p.division = :division"
       district: "p.district = :district"
       fy: "d.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND d.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
     sql: |
       SELECT round(CASE WHEN ll.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(ll.lat::text)::numeric END, 6) AS lat, round(CASE WHEN ll.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(ll.lng::text)::numeric END, 6) AS lng,
-             p.project_id, p.project_title, d.inspection_date, coalesce(g.grading_name, '(ungraded)') AS grade
+             p.project_id, p.project_title, d.inspection_date, coalesce(nullif(g.grading_name, 'NA'), '(ungraded)') AS grade
       FROM jkpwd.quality_control_lat_lng ll
       JOIN jkpwd.quality_control_details d ON d.quality_control_id = ll.quality_control_details
       JOIN jkpwd.project p ON p.project_id = d.project_id

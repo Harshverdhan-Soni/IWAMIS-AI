@@ -165,7 +165,7 @@ templates:
     filters:
       division: "coalesce(r.division_id, b.division_id, g.division_id) = :division"
       fy: "pl.audit_scheduled_on >= make_date(left(:fy, 4)::int, 4, 1) AND pl.audit_scheduled_on < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND pl.infrastructure_road_id IS NOT NULL) OR (:asset_type = 'bridge' AND pl.infrastructure_bridge_id IS NOT NULL) OR (:asset_type = 'building' AND pl.infrastructure_building_id IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(pl.infrastructure_road_id, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(pl.infrastructure_bridge_id, 0) > 0) OR (:asset_type = 'building' AND coalesce(pl.infrastructure_building_id, 0) > 0)"
     sql: |
       SELECT count(*) AS audits_planned,
              count(*) FILTER (WHERE pl.audit_id IS NOT NULL) AS audits_done,
@@ -193,7 +193,7 @@ templates:
       division: "coalesce(r.division_id, b.division_id, g.division_id) = :division"
       fy: "a.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND a.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
     sql: |
-      SELECT CASE WHEN a.infrastructure_bridge_id IS NOT NULL THEN 'Bridges' WHEN a.infrastructure_building_id IS NOT NULL THEN 'Buildings'
+      SELECT CASE WHEN coalesce(a.infrastructure_bridge_id, 0) > 0 THEN 'Bridges' WHEN coalesce(a.infrastructure_building_id, 0) > 0 THEN 'Buildings'
                   ELSE 'Roads' END AS asset_type,
              count(DISTINCT a.rsa_id) AS audits,
              count(i.issue_id) AS issues_raised,

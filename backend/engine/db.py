@@ -27,6 +27,21 @@ data_engine = create_async_engine(
 )
 DataSession = async_sessionmaker(data_engine, class_=AsyncSession, expire_on_commit=False)
 
+
+# Source data can hold impossible dates (year 0 or 275760) that Python's date type cannot
+# represent; decoding them would crash the whole analysis. Read date/time columns as the
+# database's own text instead ("2025-03-14", "2025-03-14 10:22:00"): every value is shown
+# exactly as stored, nothing is altered or dropped.
+from sqlalchemy import event as _event
+
+
+@_event.listens_for(data_engine.sync_engine, "connect")
+def _dates_as_text(dbapi_conn, _record):
+    async def _set(conn):
+        for typ in ("date", "timestamp", "timestamptz"):
+            await conn.set_type_codec(typ, schema="pg_catalog", encoder=str, decoder=str, format="text")
+    dbapi_conn.run_async(_set)
+
 if settings.STATE_DB_URL.startswith("sqlite"):
     import os as _os
     _path = settings.STATE_DB_URL.split(":///", 1)[-1]

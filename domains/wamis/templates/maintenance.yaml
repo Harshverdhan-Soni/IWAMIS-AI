@@ -10,13 +10,13 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "h.evaluation_date >= make_date(left(:fy, 4)::int, 4, 1) AND h.evaluation_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT count(*) AS maintenance_records,
-             count(*) FILTER (WHERE h.infrastructure_road_id IS NOT NULL)     AS roads_maintained,
-             count(*) FILTER (WHERE h.infrastructure_bridge_id IS NOT NULL)   AS bridges_maintained,
-             count(*) FILTER (WHERE h.infrastructure_building_id IS NOT NULL) AS buildings_maintained,
+             count(*) FILTER (WHERE coalesce(h.infrastructure_road_id, 0) > 0)     AS roads_maintained,
+             count(*) FILTER (WHERE coalesce(h.infrastructure_bridge_id, 0) > 0)   AS bridges_maintained,
+             count(*) FILTER (WHERE coalesce(h.infrastructure_building_id, 0) > 0) AS buildings_maintained,
              round(coalesce(sum(h.maintenance_expenditure),0)::numeric,2)     AS maintenance_expenditure
       FROM jkpwd.maintenance_history h
       JOIN jkpwd.project p ON p.project_id = h.project_id
@@ -39,7 +39,7 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "h.evaluation_date >= make_date(left(:fy, 4)::int, 4, 1) AND h.evaluation_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT count(*) FILTER (WHERE h.je_inspected_date IS NULL)                                   AS awaiting_je_inspection,
@@ -67,7 +67,7 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "h.evaluation_date >= make_date(left(:fy, 4)::int, 4, 1) AND h.evaluation_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT count(*) AS evaluations,
@@ -94,7 +94,7 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "h.evaluation_date >= make_date(left(:fy, 4)::int, 4, 1) AND h.evaluation_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT to_char(date_trunc('month', h.evaluation_date), 'YYYY-MM') AS month, count(*) AS evaluations
@@ -125,7 +125,7 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "h.evaluation_date >= make_date(left(:fy, 4)::int, 4, 1) AND h.evaluation_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT p.project_id, p.project_title, d.division_name,
@@ -175,7 +175,7 @@ templates:
     filters:
       division: "p.division = :division"
       district: "p.district = :district"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
     sql: |
       SELECT CASE WHEN p.maintenance_end_date IS NULL THEN 'No maintenance period recorded'
                   WHEN p.maintenance_end_date >= current_date THEN 'Within DLP / maintenance period'

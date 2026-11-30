@@ -14,11 +14,12 @@ templates:
       contractor_class: "c.classs = :contractor_class"
     sql: |
       SELECT count(*) AS contractors,
-             count(*) FILTER (WHERE c.enlistment_valid >= current_date)                         AS valid_enlistment,
-             count(*) FILTER (WHERE c.enlistment_valid < current_date)                          AS expired_enlistment,
-             count(*) FILTER (WHERE c.enlistment_valid >= current_date
-                                AND c.enlistment_valid < current_date + 90)                     AS expiring_90_days,
-             count(*) FILTER (WHERE coalesce(c.blacklisted,false) OR coalesce(c.is_barred,false)) AS blacklisted_or_barred
+             count(*) FILTER (WHERE (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) >= current_date)                         AS valid_enlistment,
+             count(*) FILTER (WHERE (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) < current_date)                          AS expired_enlistment,
+             count(*) FILTER (WHERE (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) >= current_date
+                                AND (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) < current_date + 90)                     AS expiring_90_days,
+             count(*) FILTER (WHERE coalesce(c.blacklisted,false) OR coalesce(c.is_barred,false)) AS blacklisted_or_barred,
+             count(*) FILTER (WHERE (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) IS NULL) AS validity_not_recorded
       FROM jkpwd.contractor c
       WHERE coalesce(c.is_contractor, true) {{scope}} {{filters}}
     shape: scalar
@@ -28,7 +29,8 @@ templates:
       expired_enlistment: Expired enlistment
       expiring_90_days: Expiring in 90 days
       blacklisted_or_barred: Blacklisted / barred
-    answer: "The register has {contractors} contractors: {valid_enlistment} with valid enlistment, {expired_enlistment} expired and {expiring_90_days} expiring within 90 days. {blacklisted_or_barred} are blacklisted or barred."
+      validity_not_recorded: Validity date not recorded
+    answer: "The register has {contractors} contractors: {valid_enlistment} with valid enlistment, {expired_enlistment} expired and {expiring_90_days} expiring within 90 days. {blacklisted_or_barred} are blacklisted or barred; {validity_not_recorded} have no usable validity date."
     chart: {type: segments, parts: [valid_enlistment, expired_enlistment]}
     featured: true
 
@@ -42,11 +44,11 @@ templates:
       contractor_class: "c.classs = :contractor_class"
     sql: |
       SELECT c.contractor_id, c.firm_name, cc.contractor_class_name AS class,
-             c.enlistment_no, c.enlistment_valid::date AS valid_till
+             c.enlistment_no, (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END)::date AS valid_till
       FROM jkpwd.contractor c
       LEFT JOIN jkpwd.contractor_class cc ON cc.contractor_class_id = c.classs
-      WHERE c.enlistment_valid >= current_date AND c.enlistment_valid < current_date + 90 {{scope}} {{filters}}
-      ORDER BY c.enlistment_valid
+      WHERE (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) >= current_date AND (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) < current_date + 90 {{scope}} {{filters}}
+      ORDER BY (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END)
       LIMIT :limit
     shape: table
     default_limit: 25
@@ -79,7 +81,7 @@ templates:
     filters: {}
     sql: |
       SELECT coalesce(dp.department_name,'(unspecified)') AS department, count(*) AS contractors,
-             count(*) FILTER (WHERE c.enlistment_valid >= current_date) AS valid_enlistment
+             count(*) FILTER (WHERE (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) >= current_date) AS valid_enlistment
       FROM jkpwd.contractor c
       LEFT JOIN jkpwd.department dp ON dp.department_id = c.dept_id
       WHERE true {{scope}} {{filters}}
@@ -92,7 +94,7 @@ templates:
     featured: true
 
   - id: contractor.validity_buckets
-    title: Enlistment validity — expired and expiring
+    title: Enlistment validity — expired and expiring (as on today)
     kpi: true
     terms: [enlistment_validity, contractor]
     keywords: [validity, validity expiry, expiring soon, renewal, expired enlistment, expiry status]
@@ -100,20 +102,22 @@ templates:
     filters:
       contractor_class: "c.classs = :contractor_class"
     sql: |
-      SELECT count(*) FILTER (WHERE c.enlistment_valid < current_date)                                        AS expired,
-             count(*) FILTER (WHERE c.enlistment_valid >= current_date AND c.enlistment_valid < current_date + 30) AS expiring_30_days,
-             count(*) FILTER (WHERE c.enlistment_valid >= current_date + 30 AND c.enlistment_valid < current_date + 90) AS expiring_31_90_days,
-             count(*) FILTER (WHERE c.enlistment_valid >= current_date + 90)                                  AS valid_beyond_90_days
+      SELECT count(*) FILTER (WHERE (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) < current_date)                                        AS expired,
+             count(*) FILTER (WHERE (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) >= current_date AND (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) < current_date + 30) AS expiring_30_days,
+             count(*) FILTER (WHERE (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) >= current_date + 30 AND (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) < current_date + 90) AS expiring_31_90_days,
+             count(*) FILTER (WHERE (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) >= current_date + 90)                                  AS valid_beyond_90_days,
+             count(*) FILTER (WHERE (CASE WHEN c.valid_to BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN c.valid_to END) IS NULL) AS validity_not_recorded
       FROM jkpwd.contractor c
-      WHERE c.enlistment_valid IS NOT NULL AND coalesce(c.in_active, false) = false {{scope}} {{filters}}
+      WHERE coalesce(c.in_active, false) = false {{scope}} {{filters}}
     shape: scalar
     labels:
       expired: Expired
       expiring_30_days: Expiring within 30 days
       expiring_31_90_days: Expiring in 31–90 days
       valid_beyond_90_days: Valid beyond 90 days
-    answer: "{expired} enlistments have expired, {expiring_30_days} expire within 30 days, {expiring_31_90_days} in 31–90 days, and {valid_beyond_90_days} are valid beyond 90 days."
-    chart: {type: segments, parts: [expired, expiring_30_days, expiring_31_90_days, valid_beyond_90_days]}
+      validity_not_recorded: Validity date not recorded
+    answer: "{expired} enlistments have expired, {expiring_30_days} expire within 30 days, {expiring_31_90_days} in 31–90 days, {valid_beyond_90_days} are valid beyond 90 days, and {validity_not_recorded} have no usable validity date."
+    chart: {type: segments, parts: [validity_not_recorded, expired, expiring_30_days, expiring_31_90_days, valid_beyond_90_days]}
     featured: true
 
   - id: contractor.contractors_vs_suppliers

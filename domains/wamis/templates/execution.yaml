@@ -12,12 +12,12 @@ templates:
       division: "p.division = :division"
       scheme: "p.scheme = :scheme"
       fy: "p.aa_approval_date >= make_date(left(:fy, 4)::int, 4, 1) AND p.aa_approval_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
     sql: |
       SELECT
         count(*) FILTER (WHERE coalesce(p.progress,0) > 0 AND coalesce(p.progress,0) < 100) AS works_in_progress,
         count(*) FILTER (WHERE coalesce(p.progress,0) >= 100)                              AS works_completed,
-        count(*) FILTER (WHERE p.commence_date IS NOT NULL AND p.scheduled_days IS NOT NULL
+        count(*) FILTER (WHERE p.commence_date BETWEEN DATE '2000-01-01' AND current_date AND p.scheduled_days BETWEEN 1 AND 3650
                            AND p.commence_date + make_interval(days => p.scheduled_days) < now()
                            AND coalesce(p.progress,0) < 100)                               AS works_delayed,
         round(avg(p.progress) FILTER (WHERE coalesce(p.progress,0) > 0 AND coalesce(p.progress,0) < 100)::numeric, 1) AS avg_progress_ongoing
@@ -27,7 +27,7 @@ templates:
     labels:
       works_in_progress: Works in progress
       works_completed: Works completed
-      works_delayed: Works delayed
+      works_delayed: Works past scheduled completion
       avg_progress_ongoing: Avg. progress of ongoing works (%)
     answer: "Of AA-approved works, {works_in_progress} are in progress, {works_completed} are completed and {works_delayed} are past their scheduled completion date; ongoing works average {avg_progress_ongoing}% progress."
 
@@ -41,7 +41,7 @@ templates:
       division: "p.division = :division"
       scheme: "p.scheme = :scheme"
       fy: "p.aa_approval_date >= make_date(left(:fy, 4)::int, 4, 1) AND p.aa_approval_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
     sql: |
       SELECT p.project_id, p.project_title, d.division_name,
              round(coalesce(p.progress,0)::numeric,1) AS progress_pct,
@@ -49,7 +49,7 @@ templates:
              (current_date - (p.commence_date + make_interval(days => p.scheduled_days))::date) AS days_overdue
       FROM jkpwd.project p
       LEFT JOIN jkpwd.division d ON d.division_id = p.division
-      WHERE p.commence_date IS NOT NULL AND p.scheduled_days IS NOT NULL
+      WHERE p.commence_date BETWEEN DATE '2000-01-01' AND current_date AND p.scheduled_days BETWEEN 1 AND 3650
         AND p.commence_date + make_interval(days => p.scheduled_days) < now()
         AND coalesce(p.progress,0) < 100 {{scope}} {{filters}}
       ORDER BY days_overdue DESC
@@ -68,7 +68,7 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "e.request_date >= make_date(left(:fy, 4)::int, 4, 1) AND e.request_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT count(*) AS eot_requests,
@@ -92,7 +92,7 @@ templates:
     filters:
       district: "p.district = :district"
       fy: "p.aa_approval_date >= make_date(left(:fy, 4)::int, 4, 1) AND p.aa_approval_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
     sql: |
       SELECT d.division_name,
              count(*) AS works,
@@ -119,7 +119,7 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "e.request_date >= make_date(left(:fy, 4)::int, 4, 1) AND e.request_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT count(*) FILTER (WHERE e.verification_date IS NULL AND e.approved_date IS NULL)     AS awaiting_verification,
@@ -145,7 +145,7 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "e.request_date >= make_date(left(:fy, 4)::int, 4, 1) AND e.request_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT to_char(date_trunc('month', e.request_date), 'YYYY-MM') AS month,
@@ -180,14 +180,14 @@ templates:
     filters:
       division: "p.division = :division"
       district: "p.district = :district"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
     sql: |
       WITH w AS (
         SELECT (p.commence_date + make_interval(days => p.scheduled_days))::date AS due,
                (p.commence_date + (now() - p.commence_date) * (100.0 / greatest(p.progress, 1)))::date AS projected
         FROM jkpwd.project p
-        WHERE p.commence_date IS NOT NULL AND p.scheduled_days IS NOT NULL
-          AND coalesce(p.progress,0) > 0 AND p.progress < 100
+        WHERE p.commence_date BETWEEN DATE '2000-01-01' AND current_date AND p.scheduled_days BETWEEN 1 AND 3650
+          AND p.progress >= 5 AND p.progress < 100 AND p.scheduled_days BETWEEN 1 AND 3650 AND p.commence_date BETWEEN DATE '2000-01-01' AND current_date
           AND p.commence_date + make_interval(days => p.scheduled_days) >= now() {{scope}} {{filters}})
       SELECT count(*) AS ongoing_on_time,
              count(*) FILTER (WHERE projected > due) AS projected_to_slip,
@@ -208,7 +208,7 @@ templates:
     filters:
       division: "p.division = :division"
       district: "p.district = :district"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
     sql: |
       SELECT p.project_id, p.project_title, d.division_name,
              round(p.progress::numeric, 1) AS progress_pct,
@@ -218,8 +218,8 @@ templates:
                - (p.commence_date + make_interval(days => p.scheduled_days))::date) AS projected_slip_days
       FROM jkpwd.project p
       LEFT JOIN jkpwd.division d ON d.division_id = p.division
-      WHERE p.commence_date IS NOT NULL AND p.scheduled_days IS NOT NULL
-        AND coalesce(p.progress,0) > 0 AND p.progress < 100
+      WHERE p.commence_date BETWEEN DATE '2000-01-01' AND current_date AND p.scheduled_days BETWEEN 1 AND 3650
+        AND p.progress >= 5 AND p.progress < 100 AND p.scheduled_days BETWEEN 1 AND 3650 AND p.commence_date BETWEEN DATE '2000-01-01' AND current_date
         AND p.commence_date + make_interval(days => p.scheduled_days) >= now()
         AND p.commence_date + (now() - p.commence_date) * (100.0 / greatest(p.progress, 1))
             > p.commence_date + make_interval(days => p.scheduled_days) {{scope}} {{filters}}
@@ -240,8 +240,8 @@ templates:
     sql: |
       SELECT p.project_id, p.project_title, d.division_name, ds.district_name,
              coalesce(s.scheme_name, '(no scheme)') AS scheme_name,
-             CASE WHEN p.infra_bridge IS NOT NULL THEN 'Bridge' WHEN p.infra_building IS NOT NULL THEN 'Building'
-                  WHEN p.infra_road IS NOT NULL THEN 'Road' ELSE 'Other' END AS asset_type,
+             CASE WHEN coalesce(p.infra_bridge, 0) > 0 THEN 'Bridge' WHEN coalesce(p.infra_building, 0) > 0 THEN 'Building'
+                  WHEN coalesce(p.infra_road, 0) > 0 THEN 'Road' ELSE 'Other' END AS asset_type,
              p.created_on AS proposed_on,
              p.aa_approval_date, p.aa_approval_no, round(coalesce(p.approve_amount,0)::numeric,2) AS aa_amount,
              p.ts_approval_date, p.ts_approval_no, round(coalesce(p.ts_approve_amount,0)::numeric,2) AS ts_amount,
@@ -351,12 +351,12 @@ templates:
       division: "p.division = :division"
       district: "p.district = :district"
       fy: "p.aa_approval_date >= make_date(left(:fy, 4)::int, 4, 1) AND p.aa_approval_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
     sql: |
       SELECT round(CASE WHEN h.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(h.lat::text)::numeric END, 6) AS lat, round(CASE WHEN h.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(h.lng::text)::numeric END, 6) AS lng,
              p.project_id, p.project_title, d.division_name,
-             CASE WHEN p.infra_bridge IS NOT NULL THEN 'Bridge' WHEN p.infra_building IS NOT NULL THEN 'Building'
-                  WHEN p.infra_road IS NOT NULL THEN 'Road' ELSE 'Other' END AS asset_type,
+             CASE WHEN coalesce(p.infra_bridge, 0) > 0 THEN 'Bridge' WHEN coalesce(p.infra_building, 0) > 0 THEN 'Building'
+                  WHEN coalesce(p.infra_road, 0) > 0 THEN 'Road' ELSE 'Other' END AS asset_type,
              round(coalesce(p.progress, 0)::numeric, 1) AS progress_pct
       FROM jkpwd.project p
       JOIN (SELECT hh.project_id, max(hh.id) AS last_id FROM jkpwd.project_revision_history hh

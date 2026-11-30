@@ -13,6 +13,7 @@ templates:
     sql: |
       SELECT count(*) AS roads,
              round(coalesce(sum(r.length_of_road),0)::numeric,2) AS total_road_length,
+             count(r.pci_value) AS roads_pci_rated,
              round(avg(r.pci_value)::numeric,1) AS avg_pci,
              (SELECT count(*) FROM jkpwd.infrastructure_bridge b WHERE true {{scope:b.division_id}} {{filters:division=b.division_id = :division;district=b.district_id = :district}}) AS bridges,
              (SELECT count(*) FROM jkpwd.infrastructure_building g WHERE true {{scope:g.division_id}} {{filters:division=g.division_id = :division;district=g.district_id = :district}}) AS buildings
@@ -22,13 +23,14 @@ templates:
     labels:
       roads: Roads
       total_road_length: Total road length (km)
-      avg_pci: Average PCI
+      roads_pci_rated: Roads with a PCI rating
+      avg_pci: Average PCI (1–5, rated roads)
       bridges: Bridges
       buildings: Buildings
-    answer: "The register holds {roads} roads with a total length of {total_road_length} km, average PCI {avg_pci}; plus {bridges} bridges and {buildings} buildings."
+    answer: "The register holds {roads} roads with a total length of {total_road_length} km, average PCI {avg_pci} across the {roads_pci_rated} roads that have a PCI rating; plus {bridges} bridges and {buildings} buildings."
 
   - id: infrastructure.poor_roads
-    title: Roads in poorest condition (lowest PCI)
+    title: Rated roads by PCI (lowest first)
     terms: [pci, road]
     keywords: [poor condition, worst roads, low pci, repair needed, maintenance priority]
     scope: {level: division, column: r.division_id}

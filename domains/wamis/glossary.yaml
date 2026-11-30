@@ -95,8 +95,8 @@ terms:
 
   enlistment_validity:
     synonyms: [enlistment, registration validity, valid till, expiring, expiry, expired]
-    definition: contractor.enlistment_valid — date the enlistment is valid until.
-    status: TBC
+    definition: contractor.valid_to — date the enlistment is valid until (enlistment_valid is empty in the dump). Dates outside 2000–2100 are typing errors and count as "validity date not recorded". Expired / expiring are as on today's date.
+    status: confirmed
 
   blacklisted:
     synonyms: [blacklisted, blacklist, debarred, barred]
@@ -163,7 +163,9 @@ terms:
     definition: >
       A work not yet past its due date whose current pace (progress so far ÷ time elapsed)
       projects completion after the scheduled date. Projected completion =
-      commence date + elapsed time × 100 ÷ progress%.
+      commence date + elapsed time × 100 ÷ progress%. Only works with at least 5% progress,
+      a schedule of 1–3,650 days and a commencement date from 2000 to today are projected
+      (below 5% the pace is too early to project).
     status: TBC        # confirm progress% is physical progress
 
   employee:
@@ -238,8 +240,8 @@ terms:
 
   pci:
     synonyms: [pci, pavement condition, road condition, condition index]
-    definition: infrastructure_road.pci_value (Pavement Condition Index).
-    status: TBC        # confirm scale (0–100?) and the "poor" threshold
+    definition: infrastructure_road.pci_value (Pavement Condition Index), a 1–5 rating in the dump; only a small share of roads are rated.
+    status: TBC        # scale 1–5 confirmed from data; confirm whether 1 or 5 is the best condition
 
   road_length:
     synonyms: [road length, length of road, km of road, network length]

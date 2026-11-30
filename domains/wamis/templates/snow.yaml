@@ -14,6 +14,7 @@ templates:
                 LEFT JOIN jkpwd.infrastructure_road r2 ON r2.infrastructure_road_id = sp.road_id
                 WHERE true {{scope:r2.division_id}} {{filters:division=r2.division_id = :division}}) AS clearance_plans,
              count(*) AS clearance_reports,
+             count(c.length_of_clearance) AS reports_with_length,
              round(coalesce(sum(c.length_of_clearance),0)::numeric, 2) AS length_cleared_km,
              round(avg(extract(epoch FROM (c.clearance_date - c.report_date)) / 3600)
                      FILTER (WHERE c.clearance_date >= c.report_date)::numeric, 1) AS avg_response_hours
@@ -24,9 +25,10 @@ templates:
     labels:
       clearance_plans: Clearance plans assigned
       clearance_reports: Clearance reports
-      length_cleared_km: Length cleared (km)
+      reports_with_length: Reports that record a length
+      length_cleared_km: Length cleared (km, where recorded)
       avg_response_hours: Avg. response time (hours, report → clearance)
-    answer: "{clearance_plans} clearance plans were assigned and {clearance_reports} clearances reported, covering a length of {length_cleared_km} km; average response time from report to clearance was {avg_response_hours} hours."
+    answer: "{clearance_plans} clearance plans were assigned and {clearance_reports} clearances reported; {reports_with_length} of them record a length, totalling {length_cleared_km} km; average response time from report to clearance was {avg_response_hours} hours."
 
   - id: snow.plan_status
     title: Clearance plans — cleared vs pending

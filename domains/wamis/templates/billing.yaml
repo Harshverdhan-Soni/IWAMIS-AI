@@ -1,4 +1,6 @@
 # 08 Billing and Accounting
+# Units (checked on the dump): RA-bill and bill-box amounts are stored in RUPEES and are
+# converted to ₹ lakh here (÷ 1,00,000); project/tender/contract amounts are stored in lakh.
 module: billing
 templates:
   - id: billing.kpi_bills
@@ -10,13 +12,13 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "b.dated >= make_date(left(:fy, 4)::int, 4, 1) AND b.dated < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT count(*) AS ra_bills,
              count(DISTINCT b.project_id) AS works_billed,
-             round(coalesce(sum(b.bill_value),0)::numeric,2) AS total_bill_value,
-             count(*) FILTER (WHERE b.dated >= current_date - 30) AS bills_last_30_days
+             round((coalesce(sum(b.bill_value),0) / 100000.0)::numeric,2) AS total_bill_value,
+             count(*) FILTER (WHERE b.dated > (SELECT max(b2.dated) FROM jkpwd.account_running_account_bill b2 WHERE b2.dated <= current_date) - 30) AS bills_last_30_days
       FROM jkpwd.account_running_account_bill b
       JOIN jkpwd.project p ON p.project_id = b.project_id
       WHERE true {{scope}} {{filters}}
@@ -25,8 +27,8 @@ templates:
       ra_bills: RA bills
       works_billed: Works billed
       total_bill_value: Total bill value (₹ lakh)
-      bills_last_30_days: Bills (last 30 days)
-    answer: "{ra_bills} running account bills worth ₹ {total_bill_value} lakh have been raised on {works_billed} works; {bills_last_30_days} were raised in the last 30 days."
+      bills_last_30_days: Bills (last 30 days of data)
+    answer: "{ra_bills} running account bills worth ₹ {total_bill_value} lakh have been raised on {works_billed} works; {bills_last_30_days} were raised in the last 30 days of data."
 
   - id: billing.bill_box_summary
     title: Bills received and passed in accounts (bill box)
@@ -38,8 +40,8 @@ templates:
       division: "x.division_id = :division"
     sql: |
       SELECT count(*) AS bills_received,
-             round(coalesce(sum(x.total_amount),0)::numeric,2) AS amount_received,
-             round(coalesce(sum(x.amount_pass),0)::numeric,2)  AS amount_passed,
+             round((coalesce(sum(x.total_amount),0) / 100000.0)::numeric,2) AS amount_received,
+             round((coalesce(sum(x.amount_pass),0) / 100000.0)::numeric,2)  AS amount_passed,
              count(*) FILTER (WHERE x.final_approval_date IS NOT NULL) AS bills_finally_approved
       FROM jkpwd.acc_bill_box_txn x
       WHERE true {{scope}} {{filters}}
@@ -59,12 +61,12 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "b.dated >= make_date(left(:fy, 4)::int, 4, 1) AND b.dated < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT p.project_id, p.project_title, d.division_name,
              count(*) AS ra_bills,
-             round(coalesce(sum(b.bill_value),0)::numeric,2) AS total_bill_value,
+             round((coalesce(sum(b.bill_value),0) / 100000.0)::numeric,2) AS total_bill_value,
              round(coalesce(p.approve_amount,0)::numeric,2) AS sanctioned_amount
       FROM jkpwd.account_running_account_bill b
       JOIN jkpwd.project p ON p.project_id = b.project_id
@@ -85,7 +87,7 @@ templates:
     scope: {level: public}
     filters:
       scheme: "a.scheme_id = :scheme"
-      fy: "a.financial_year = :fy"
+      fy: "a.financial_year::text IN (:fy, left(:fy, 4) || '-' || (left(:fy, 4)::int + 1)::text)"
     sql: |
       SELECT s.scheme_name, a.financial_year,
              round(coalesce(a.allocation_amount,0)::numeric,2) AS allocation_amount
@@ -134,7 +136,7 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "b.dated >= make_date(left(:fy, 4)::int, 4, 1) AND b.dated < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT count(*) FILTER (WHERE nullif(trim(b.verified_by),'') IS NULL AND nullif(trim(b.approved_by),'') IS NULL) AS awaiting_verification,
@@ -185,12 +187,12 @@ templates:
     filters:
       division: "p.division = :division"
       fy: "b.dated >= make_date(left(:fy, 4)::int, 4, 1) AND b.dated < make_date(left(:fy, 4)::int + 1, 4, 1)"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
       district: "p.district = :district"
     sql: |
       SELECT to_char(date_trunc('month', b.dated), 'YYYY-MM') AS month,
              count(*) AS ra_bills,
-             round(coalesce(sum(b.bill_value),0)::numeric,2) AS bill_value
+             round((coalesce(sum(b.bill_value),0) / 100000.0)::numeric,2) AS bill_value
       FROM jkpwd.account_running_account_bill b
       JOIN jkpwd.project p ON p.project_id = b.project_id
       WHERE b.dated IS NOT NULL {{scope}} {{filters}}
@@ -221,8 +223,8 @@ templates:
     sql: |
       SELECT p.project_id, p.project_title, d.division_name, ds.district_name,
              coalesce(s.scheme_name, '(no scheme)') AS scheme_name,
-             CASE WHEN p.infra_bridge IS NOT NULL THEN 'Bridge' WHEN p.infra_building IS NOT NULL THEN 'Building'
-                  WHEN p.infra_road IS NOT NULL THEN 'Road' ELSE 'Other' END AS asset_type,
+             CASE WHEN coalesce(p.infra_bridge, 0) > 0 THEN 'Bridge' WHEN coalesce(p.infra_building, 0) > 0 THEN 'Building'
+                  WHEN coalesce(p.infra_road, 0) > 0 THEN 'Road' ELSE 'Other' END AS asset_type,
              p.created_on AS proposed_on,
              p.aa_approval_date, p.aa_approval_no, round(coalesce(p.approve_amount,0)::numeric,2) AS aa_amount,
              p.ts_approval_date, p.ts_approval_no, round(coalesce(p.ts_approve_amount,0)::numeric,2) AS ts_amount,
@@ -286,7 +288,7 @@ templates:
     filters:
       project: "p.project_id = :project"
     sql: |
-      SELECT b.dated AS bill_date, b.bill_type, round(coalesce(b.bill_value,0)::numeric,2) AS bill_value,
+      SELECT b.dated AS bill_date, b.bill_type, round((coalesce(b.bill_value,0) / 100000.0)::numeric,2) AS bill_value,
              CASE WHEN b.approved_by IS NOT NULL THEN 'Approved' WHEN b.verified_by IS NOT NULL THEN 'Verified'
                   ELSE 'Initiated' END AS stage
       FROM jkpwd.account_running_account_bill b
@@ -357,7 +359,7 @@ templates:
       fy: "x.bill_in_date >= make_date(left(:fy, 4)::int, 4, 1) AND x.bill_in_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
     sql: |
       SELECT coalesce(l.ledger_type_name, '(unspecified)') AS ledger_type, count(*) AS bills,
-             round(coalesce(sum(x.net_amount), 0)::numeric, 2) AS net_amount
+             round((coalesce(sum(x.net_amount), 0) / 100000.0)::numeric, 2) AS net_amount
       FROM jkpwd.acc_bill_box_txn x
       LEFT JOIN jkpwd.acc_ledger_type_mst l ON l.ledger_type_id = x.ledger_type_id
       WHERE true {{scope}} {{filters}}
@@ -378,14 +380,14 @@ templates:
     filters:
       division: "p.division = :division"
       district: "p.district = :district"
-      fy: "fy.financial_year = :fy"
+      fy: "fy.financial_year IN (:fy, left(:fy, 4) || '-' || (left(:fy, 4)::int + 1)::text)"
     sql: |
       SELECT coalesce(h.head_name, '(unspecified)') AS head_of_account, count(*) AS transactions,
              round(coalesce(sum(t.trans_amount), 0)::numeric, 2) AS amount
       FROM jkpwd.account_buddget_fund_transaction t
-      JOIN jkpwd.project p ON p.project_id = t.project_id
-      LEFT JOIN jkpwd.acc_head_mst h ON h.head_id = t.head_id
-      LEFT JOIN jkpwd.acc_financial_year_mst fy ON fy.financial_year_id = t.fin_year_id
+      JOIN jkpwd.project p ON p.project_id::text = t.project_id::text          -- key types differ in the source (compare as text)
+      LEFT JOIN jkpwd.acc_head_mst h ON h.head_id::text = t.head_id::text
+      LEFT JOIN jkpwd.acc_financial_year_mst fy ON fy.financial_year_id::text = t.fin_year_id::text
       WHERE coalesce(t.is_valid, true) {{scope}} {{filters}}
       GROUP BY h.head_name
       ORDER BY amount DESC
@@ -404,7 +406,7 @@ templates:
     filters:
       division: "p.division = :division"
       district: "p.district = :district"
-      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
     sql: |
       SELECT p.project_id, p.project_title, d.division_name,
              round(coalesce(w.allotment, 0)::numeric, 2) AS allotment,
