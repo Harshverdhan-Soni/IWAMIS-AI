@@ -23,7 +23,7 @@ export default function ForecastCard({ f, small = false }) {
   return (
     <div className="card viz-card fc-card">
       <div className="card-header"><i className="fas fa-chart-line" />Outlook — {f.series}
-        {f.ok && <Download csv={() => downloadCSV(forecastRows(f), { lower_80: '80% range — lower', upper_80: '80% range — upper' }, `forecast ${f.series}`, { template: f.template })}
+        {f.ok && <Download csv={() => downloadCSV(forecastRows(f), { lower_80: '80% range — lower', upper_80: '80% range — upper' }, `forecast ${f.series}`, { template: f.template, scope: f.scope })}
           png={() => downloadPNG({ kind: 'forecast', f }, `Forecast — ${f.series}`, `${f.method} · ${f.scope || ''}`, { template: f.template })}
           svg={() => downloadSVG({ kind: 'forecast', f }, `Forecast — ${f.series}`, `${f.method} · ${f.scope || ''}`, { template: f.template })} />}</div>
       <div className="card-body">

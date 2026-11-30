@@ -69,8 +69,13 @@ decision". The LLM may narrate the forecast; AF-11 verifies every figure it uses
 date, projected completion = commence + elapsed × 100 ÷ progress%. Works whose projection lands
 after the due date are listed with the projected slip, so action can be taken while it still helps.
 
-## Downloads (`frontend/src/export.js`)
-- **CSV** (UTF-8 with BOM, so Excel opens Hindi/Urdu text and ₹ correctly; raw numbers, readable headers)
+## Downloads (`frontend/src/export.js`, `frontend/src/xlsx.js`)
+- **Excel (formatted)** — wherever a CSV is offered. A real .xlsx built in the browser (no extra
+  package): title, scope and timestamp rows; navy header with white bold text; zebra rows and borders;
+  Indian digit grouping (12,34,567.00); real Excel dates (dd-mmm-yyyy) and months; frozen header row;
+  autofilter; column widths fitted; print set to fit page width with page numbers; source note at the
+  bottom. Work Trace downloads one workbook with a sheet per section.
+- **CSV (UTF-8 with BOM, so Excel opens Hindi/Urdu text and ₹ correctly; raw numbers, readable headers)
   for every analysis table, KPI group, stage bar, forecast (actual + forecast + 80% range), dashboard
   outlook and every Copilot answer (tables, digests, forecasts).
 - **PNG (2× resolution) / SVG** for every chart, regenerated as a standalone figure with title, scope

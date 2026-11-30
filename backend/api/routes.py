@@ -309,7 +309,7 @@ async def chat(req: ChatReq, p: Principal = Depends(current_user)):
 
 
 class ExportLog(BaseModel):
-    what: str = Field(max_length=20)            # csv | png | svg | chat
+    what: str = Field(max_length=20)            # xlsx | csv | png | svg | chat
     name: str = Field(default="", max_length=200)
     template: Optional[str] = Field(default=None, max_length=80)
     source: Optional[str] = Field(default=None, max_length=20)

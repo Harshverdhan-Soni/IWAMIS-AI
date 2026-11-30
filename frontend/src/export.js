@@ -1,7 +1,8 @@
-// Client-side exports: CSV (Excel-friendly), chart SVG/PNG, chat transcript HTML.
+// Client-side exports: formatted Excel (.xlsx), raw CSV, chart SVG/PNG, chat transcript HTML.
 // Exports contain only data the user already sees (same RBAC scope); each
 // export is recorded in the audit log via /api/audit/export.
 import { api } from './api.js'
+import { workbook } from './xlsx.js'
 
 // Brand names come from the domain pack (set once by App)
 let BRAND = { product: 'IWAMS AI', assistant: 'IWAMS Sahayak', file: 'iwams' }
@@ -55,10 +56,30 @@ export function toCSV(rows, labels) {
   const head = cols.map((c) => cell(labels[c] || human(c))).join(',')
   return [head, ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\r\n')
 }
+// Table downloads offer two formats from the same call site: the Download menu
+// runs the caller's csv() callback inside asFormat('xlsx', …) for the Excel item.
+let TABLE_FORMAT = 'csv'
+export function asFormat(fmt, fn) { const prev = TABLE_FORMAT; TABLE_FORMAT = fmt; try { fn() } finally { TABLE_FORMAT = prev } }
+
+const generated = () => `Generated ${new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · ${BRAND.product}`
+const FOOT = () => `Computed directly from the data by ${BRAND.product}; contains only records within the downloading user's access. Amounts are in ₹ lakh where the column says so.`
+const titleCase = (s) => String(s || '').replace(/^./, (m) => m.toUpperCase())
+
+// Formatted Excel workbook: one sheet, or several (sheets: [{name, rows, labels, title}])
+export function downloadXLSX(rows, labels, name, meta = {}, sheets = null) {
+  const { scope, ...auditMeta } = meta
+  const sub = [scope ? `Scope: ${scope}` : '', generated()].filter(Boolean).join('   ·   ')
+  const list = (sheets || [{ name, rows, labels, title: titleCase(name) }]).map((sh) => ({ ...sh, title: titleCase(sh.title || sh.name), sub, foot: FOOT() }))
+  saveBlob(workbook(list, { title: titleCase(name), creator: BRAND.product }), `${BRAND.file}_${slug(name)}_${stamp()}.xlsx`)
+  audit('xlsx', { name, ...auditMeta })
+}
+
 export function downloadCSV(rows, labels, name, meta = {}) {
-  const csv = '﻿' + toCSV(rows, labels)             // BOM → Excel reads UTF-8 correctly
+  if (TABLE_FORMAT === 'xlsx') return downloadXLSX(rows, labels, name, meta)
+  const { scope, ...auditMeta } = meta
+  const csv = '\ufeff' + toCSV(rows, labels)             // BOM → Excel reads UTF-8 correctly
   saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${BRAND.file}_${slug(name)}_${stamp()}.csv`)
-  audit('csv', { name, ...meta })
+  audit('csv', { name, ...auditMeta })
 }
 
 // Shape adapters → rows for CSV

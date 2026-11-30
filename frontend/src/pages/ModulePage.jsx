@@ -60,7 +60,7 @@ export default function ModulePage({ module, onAsk, onTrace }) {
       {tileKpis.map((k) => (
         <div key={k.id} className="mt">
           <div className="kpi-head"><span className="t">{k.title}</span><NotFiltered keys={k.not_applied} />
-            {!k.error && <Download csv={() => downloadCSV(kpiRows(k.values, k.labels), null, k.title, { template: k.id })} />}</div>
+            {!k.error && <Download csv={() => downloadCSV(kpiRows(k.values, k.labels), null, k.title, { template: k.id, scope: data?.scope })} />}</div>
           {k.error ? <div className="err">{k.error}</div> : <KpiTiles values={k.values} labels={k.labels} />}
         </div>
       ))}
@@ -77,7 +77,7 @@ export default function ModulePage({ module, onAsk, onTrace }) {
           {stageKpis.map((k) => (
             <div key={k.id} className="card viz-card">
               <div className="card-header"><i className="fas fa-diagram-next" />{k.title}<NotFiltered keys={k.not_applied} />
-                {!k.error && <Download csv={() => downloadCSV(stageRows(k.values, k.chart.parts, k.labels), null, k.title, { template: k.id })}
+                {!k.error && <Download csv={() => downloadCSV(stageRows(k.values, k.chart.parts, k.labels), { share_pct: 'Share (%)' }, k.title, { template: k.id, scope: data?.scope })}
                   png={() => downloadPNG(specFor(k.chart, null, k.values, k.labels), k.title, data?.scope || '', { template: k.id })}
                   svg={() => downloadSVG(specFor(k.chart, null, k.values, k.labels), k.title, data?.scope || '', { template: k.id })} />}</div>
               <div className="card-body">{k.error ? <div className="err">{k.error}</div> : <ChartFor chart={k.chart} values={k.values} labels={k.labels} />}</div>
@@ -88,7 +88,7 @@ export default function ModulePage({ module, onAsk, onTrace }) {
             return (
               <div key={t.id} className="card viz-card">
                 <div className="card-header"><i className={t.chart?.type === 'line' ? 'fas fa-chart-line' : 'fas fa-chart-bar'} />{t.title}<NotFiltered keys={r?.not_applied} />
-                  {r?.rows && <Download csv={() => downloadCSV(r.rows, r.labels, t.title, { template: t.id })}
+                  {r?.rows && <Download csv={() => downloadCSV(r.rows, r.labels, t.title, { template: t.id, scope: r.scope })}
                     png={() => downloadPNG(specFor(t.chart, r.rows), t.title, r.scope || '', { template: t.id })}
                     svg={() => downloadSVG(specFor(t.chart, r.rows), t.title, r.scope || '', { template: t.id })} />}</div>
                 <div className="card-body">
@@ -114,7 +114,7 @@ export default function ModulePage({ module, onAsk, onTrace }) {
               <>
                 <div className="kpi-head"><span className="sub" style={{ margin: 0 }}><b style={{ color: 'var(--wm-ink)' }}>{result.title}</b> · {result.scope} <NotFiltered keys={result.not_applied} /></span>
                   <Download label="Download"
-                    csv={() => downloadCSV(result.shape === 'scalar' && result.chart?.type === 'segments' ? stageRows(result.rows?.[0], result.chart.parts, result.labels) : result.rows, result.labels, result.title, { template: result.template })}
+                    csv={() => downloadCSV(result.shape === 'scalar' && result.chart?.type === 'segments' ? stageRows(result.rows?.[0], result.chart.parts, result.labels) : result.rows, result.labels, result.title, { template: result.template, scope: result.scope })}
                     png={result.chart ? () => downloadPNG(specFor(result.chart, result.rows, null, result.labels), result.title, result.scope, { template: result.template }) : null}
                     svg={result.chart ? () => downloadSVG(specFor(result.chart, result.rows, null, result.labels), result.title, result.scope, { template: result.template }) : null} /></div>
                 {result.chart && result.chart.type !== 'segments' && <div style={{ marginBottom: 14 }}><ChartFor chart={result.chart} rows={result.rows} labels={result.labels} /></div>}

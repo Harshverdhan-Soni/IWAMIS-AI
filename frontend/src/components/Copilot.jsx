@@ -17,7 +17,7 @@ function Badge({ v }) {
 }
 
 function exportsFor(r) {
-  const name = r.title || 'copilot answer', meta = { template: r.template, source: 'copilot' }
+  const name = r.title || 'copilot answer', meta = { template: r.template, source: 'copilot', scope: r.scope }
   if (r.shape === 'forecast' && r.forecast?.ok) {
     const spec = { kind: 'forecast', f: r.forecast }
     return { csv: () => downloadCSV(forecastRows(r.forecast), null, name, meta), png: () => downloadPNG(spec, name, r.scope || '', meta), svg: () => downloadSVG(spec, name, r.scope || '', meta) }

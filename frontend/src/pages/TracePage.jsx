@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { api, fmt } from '../api.js'
 import DataTable from '../components/DataTable.jsx'
 import Download from '../components/Download.jsx'
-import { downloadCSV, kpiRows } from '../export.js'
+import { downloadCSV, downloadXLSX, kpiRows } from '../export.js'
 
 // Work Trace — one work's journey: proposal → approvals → tender & contract →
 // execution (site inspections, EOT) → quality → bills → maintenance.
@@ -56,6 +56,11 @@ export default function TracePage({ workId, query = '', onPick, onAsk }) {
   const sec = (g) => tr?.sections?.find((s) => s.group === g)
   const tender = sec('tender')?.rows?.[0]
   const bills = sec('bills')?.rows || []
+  const exportBook = () => downloadXLSX(null, null, `work trace ${workId}`, { template: 'work_trace', scope: tr.scope }, [
+    { name: 'Overview', title: `Work ${workId} — ${o.project_title}`, rows: kpiRows(o, L) },
+    ...tr.sections.filter((s) => s.status === 'ok').map((s) => ({ name: s.title, title: `${s.title} — work ${workId}`,
+      rows: s.rows.length ? s.rows : [{ note: 'No records for this work.' }], labels: s.labels })),
+  ])
   const exportAll = () => downloadCSV([
     ...kpiRows(o, L).map((r) => ({ section: 'Overview', ...r })),
     ...tr.sections.flatMap((s) => s.rows.map((r) => ({ section: s.title, metric: '', value: '',
@@ -74,7 +79,7 @@ export default function TracePage({ workId, query = '', onPick, onAsk }) {
           <div className="card-header"><i className="fas fa-hard-hat" /><span className="no">Work {o.project_id}</span>{o.project_title}
             <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
               <button className="btn btn-outline sm" onClick={() => onPick(null)}><i className="fas fa-magnifying-glass" /> Another work</button>
-              <Download label="Download" csv={exportAll} />
+              <Download label="Download" csv={exportAll} xlsx={exportBook} />
             </span></div>
           <div className="card-body">
             <div className="trace-facts">
@@ -102,7 +107,7 @@ export default function TracePage({ workId, query = '', onPick, onAsk }) {
             <div key={s.id} className="card">
               <div className="card-header"><i className={ICON[s.group] || 'fas fa-table'} />{s.title}
                 <span className="sub" style={{ margin: '0 0 0 8px' }}>· {s.module_name}</span>
-                {s.rows.length > 0 && <Download csv={() => downloadCSV(s.rows, s.labels, `work ${workId} ${s.title}`, { template: s.id })} />}</div>
+                {s.rows.length > 0 && <Download csv={() => downloadCSV(s.rows, s.labels, `work ${workId} ${s.title}`, { template: s.id, scope: tr.scope })} />}</div>
               <div className="card-body">
                 {s.status === 'not_permitted' ? <div className="empty"><i className="fas fa-lock" /> Not available to your role.</div>
                   : s.rows.length === 0 ? <div className="empty">No records for this work.</div>
