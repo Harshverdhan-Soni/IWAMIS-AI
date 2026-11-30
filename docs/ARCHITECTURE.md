@@ -1,0 +1,39 @@
+# Architecture
+
+```
+Officer ──► nginx (iwamis-frontend :3010) ──► FastAPI (iwamis-backend)
+                                                │
+             JWT → Principal(role, scope) ◄─────┤  role & scope re-read from iwamis_state on every request
+                                                │
+   question ─► 1 glossary definition?  ─────────┤
+             ─► 2 route (glossary + keywords,   │  only templates in modules the role may access
+                  small-model shortlist fallback)│
+             ─► 3 render template:               │  scope + filters as BOUND params, LIMIT ≤ 200
+                  {{scope}} → col = ANY(:ids)    │
+             ─► 4 run on iwamis_jkpwd            │  role iwamis_ro: SELECT-only, read-only txn, 15 s timeout
+             ─► 5 small model narrates block     │  temperature 0, keep_alive 5m (shared GPU)
+             ─► 6 AF-11 verify every figure      │  strict: unverified narration → computed answer
+             ─► audit (iwamis_state.audit_log)   │
+```
+
+## Safety layers (defence in depth)
+1. **No free-form SQL.** Only reviewed YAML templates run. Startup + CI reject any template that is
+   not a single SELECT, reads a non-allowlisted table, names a column absent from the real schema,
+   or selects a PII column (`schema_map.yaml → pii_denylist`).
+2. **Read-only DB role** (`iwamis_ro`): SELECT on `jkpwd`, `actpay` only; `default_transaction_read_only=on`;
+   `statement_timeout=15s`. Insurance (`ahis*`) and HRMS schemas are not granted.
+3. **RBAC fail-closed:** role → modules (`roles.yaml`); division-scoped users get
+   `AND <scope col> = ANY(:_scope_ids)` injected; no divisions → denied; mismatched scope → denied.
+4. **AF-11 strict:** numbers come from code; the model can only restate them.
+5. **Audit:** every login, dashboard load, analysis, chat and denial is logged with template id
+   and verification status.
+
+## Why templates + semantic layer (not NL-to-SQL)
+A 3B–8B model is reliable at *choosing* among ~25 named analyses and *restating* a small result
+block; it is not reliable at writing joins over 974 tables. Templates keep answers correct and
+auditable. Guarded NL-to-SQL can be added later as a separate, opt-in path.
+
+## Adding an analysis
+Add an entry to `domains/wamis/templates/<module>.yaml` (sql with `{{scope}}` / `{{filters}}`,
+`terms` from the glossary, `keywords`, `labels`, `answer`). Run `pytest` — the domain-pack test
+checks it against the schema snapshot. No engine code changes.

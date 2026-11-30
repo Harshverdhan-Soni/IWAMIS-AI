@@ -1,0 +1,77 @@
+# ============================================================
+#  WAMIS schema map — the ONLY tables/columns templates may touch.
+#  Validated at startup and in CI (tests/test_domain_pack.py) against
+#  schema_snapshot.json (column names extracted from the dump's DDL).
+# ============================================================
+data_schema: jkpwd
+
+# Tables Phase-1 templates may read. Anything else → template rejected.
+allowed_tables:
+  # org / dimensions
+  - jkpwd.division
+  - jkpwd.sub_division
+  - jkpwd.district
+  - jkpwd.zone
+  - jkpwd.circle_office
+  - jkpwd.department
+  # 02 contractor
+  - jkpwd.contractor
+  - jkpwd.contractor_class
+  - jkpwd.contractor_category
+  # 03 infrastructure
+  - jkpwd.infrastructure_road
+  - jkpwd.infrastructure_bridge
+  - jkpwd.infrastructure_building
+  - jkpwd.infrastructure_culvert
+  # 04 proposal / 06 execution
+  - jkpwd.project
+  - jkpwd.project_stages
+  - jkpwd.project_extend_time_request
+  - jkpwd.project_component_progress
+  - jkpwd.stages
+  - jkpwd.finance_scheme
+  - jkpwd.finance_scheme_allocation
+  # 05 tendering
+  - jkpwd.tender
+  - jkpwd.boq_contract
+  # 07 quality
+  - jkpwd.quality_control
+  - jkpwd.quality_control_road
+  - jkpwd.quality_grade_mst
+  - jkpwd.quality_test_report
+  # 08 billing
+  - jkpwd.account_running_account_bill
+  - jkpwd.account_contractor_bill
+  - jkpwd.acc_bill_box_txn
+
+# Never selectable, in any template, for anyone. Personal / secret data.
+pii_denylist:
+  jkpwd.contractor: [password, token, company_pan_no, personal_pan_no, aadhaar_no,
+                     bank_account_no, ifsc_code, micr, bank_name_branch, email_id,
+                     mobile_number, alt_mobile, phone1, phone2, fax, permanent_address,
+                     permanent_office_address, present_office_address, address_proof_file,
+                     user_id, heir_name]
+  jkpwd.acc_bill_box_txn: [account_no, ifsc_code, pan_no, gstin, account_name]
+
+# Named entities recognised in questions (loaded from the data DB at startup).
+# A matched entity becomes a template filter param of the same name.
+entities:
+  division:
+    table: jkpwd.division
+    id: division_id
+    name: division_name
+  district:
+    table: jkpwd.district
+    id: district_id
+    name: district_name
+  scheme:
+    table: jkpwd.finance_scheme
+    id: scheme_id
+    name: scheme_name
+  contractor_class:
+    table: jkpwd.contractor_class
+    id: contractor_class_id
+    name: contractor_class_name
+
+# Words ignored when fuzzy-matching entity names (they appear in many names).
+entity_stopwords: [division, district, sub, office, pwd, r&b, rb, the, of, and]

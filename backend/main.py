@@ -1,0 +1,36 @@
+# backend/main.py — IWAMIS-AI API gateway
+import logging
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from api.routes import router
+from api.state import entities, pack
+from engine.config import settings
+from engine.db import create_state_tables, data_engine, ping, state_engine
+
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("iwamis")
+
+app = FastAPI(title="IWAMIS-AI", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app.include_router(router)
+app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()],
+                   allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+
+
+@app.on_event("startup")
+async def startup():
+    log.info(f"domain pack '{pack.domain['id']}': {len(pack.templates)} templates, "
+             f"{len(pack.enabled_modules)} enabled modules")
+    try:
+        await create_state_tables()
+        log.info("✓ state DB ready")
+    except Exception as e:
+        log.warning(f"⚠ state DB not ready: {e}")
+    await entities.load(pack.schema_map.get("entities"))
+
+
+@app.get("/api/health")
+async def health():
+    return {"status": "running", "data_db": await ping(data_engine), "state_db": await ping(state_engine),
+            "domain": pack.domain["id"], "templates": len(pack.templates)}

@@ -1,0 +1,60 @@
+# Deployment on the shared server (next to SAHAYAK-AI)
+
+Server: `192.168.3.2`, user `hwtuser2`. SAHAYAK-AI lives in `~/projects/SAHAYAK-AI` and is **not touched**.
+
+| | SAHAYAK-AI (live) | IWAMIS-AI |
+|---|---|---|
+| Folder | `~/projects/SAHAYAK-AI` | `~/projects/IWAMIS-AI` |
+| Compose project / network | default / `sahayak-net` | `iwamis` / `iwamis-net` |
+| Containers | ihrms-postgres, sahayak-postgres, sahayak-backend, sahayak-frontend | iwamis-db, iwamis-backend, iwamis-frontend |
+| Ports | 5434, 5436, 8000, 3000 | 5440 (localhost), 8010 (localhost), 3010 |
+| Volumes | ihrms_pgdata, sahayak_pgdata, hf_cache | iwamis_pgdata |
+| Secrets | `~/sahayak-deploy/.env` | `~/iwamis-deploy/.env` |
+
+**Always pass `-p iwamis`** (or run from the IWAMIS-AI folder) so compose can never address SAHAYAK containers.
+
+## 1. Preflight (read-only)
+```bash
+cd ~/projects && git clone https://github.com/Harshverdhan-Soni/IWAMIS-AI.git && cd IWAMIS-AI
+bash scripts/check_server.sh
+```
+Stop if 5440/8010/3010 are in use or free disk is under ~10 GB.
+
+## 2. Copy the dump (from the laptop, PowerShell)
+```powershell
+ssh hwtuser2@192.168.3.2 "mkdir -p ~/iwamis-data"
+scp D:\wamis-work\jkpwd_2026_05_08_from_local.backup hwtuser2@192.168.3.2:~/iwamis-data/
+```
+
+## 3. Secrets
+```bash
+mkdir -p ~/iwamis-deploy && cp .env.example ~/iwamis-deploy/.env && chmod 600 ~/iwamis-deploy/.env
+# fill passwords:  openssl rand -base64 24  (no quotes in values)
+nano ~/iwamis-deploy/.env && cp ~/iwamis-deploy/.env .env
+```
+
+## 4. Restore (evening; container capped at 2 CPU / 4 GB)
+```bash
+bash scripts/setup_db.sh
+```
+Refuses to run if `iwamis_jkpwd` already exists. Produces `logs/rowcounts_*.csv`, `logs/freshness_*.csv`.
+
+## 5. Start the app
+```bash
+docker compose -p iwamis up -d --build
+docker compose -p iwamis exec iwamis-backend python cli.py create-user admin --role admin --name "Administrator"
+curl -s http://127.0.0.1:8010/api/health
+```
+Open `http://192.168.3.2:3010`. Create officer accounts with
+`cli.py create-user ee.jammu --role ee --divisions 12,14` (division ids from `jkpwd.division`).
+
+## LLM (shared host Ollama)
+Pull the small models once if missing: `ollama pull llama3.2:3b` and `ollama pull llama3.1:8b`.
+IWAMIS uses `keep_alive=5m`, so it never pins GPU memory used by SAHAYAK's 70B model. Set
+`LLM_ENABLED=false` to run fully deterministic (no model at all) — answers are still correct,
+just less conversational.
+
+## Stop / remove (IWAMIS only)
+```bash
+docker compose -p iwamis down            # keeps the iwamis_pgdata volume
+```

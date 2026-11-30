@@ -1,0 +1,63 @@
+# ============================================================
+#  WAMIS roles → module access + data scope (RBAC)
+#  Approval chain from the IWAMS presentation:
+#  JE → AEE → EE → SE → CE → Development Commissioner (Works)
+#
+#  scope_level:
+#    state     — no row filter (all divisions)
+#    divisions — rows filtered to the user's scope_ids (division ids)
+#  Fail-closed: a template whose scope column does not match the user's
+#  scope level is refused (see engine/auth/rbac.py).
+#
+#  TODO (after restore): SE → circle and CE → zone mappings. Until the
+#  circle→division relation is confirmed, SE/CE users are created with an
+#  explicit list of division ids (scope_level: divisions).
+# ============================================================
+roles:
+  admin:
+    label: System Administrator
+    modules: "*"
+    scope_level: state
+    can_manage_users: true
+    can_view_audit: true
+
+  dcw:
+    label: Development Commissioner (Works)
+    modules: "*"
+    scope_level: state
+    can_view_audit: true
+
+  ce:
+    label: Chief Engineer
+    modules: "*"
+    scope_level: state
+
+  se:
+    label: Superintending Engineer
+    modules: "*"
+    scope_level: divisions
+
+  ee:
+    label: Executive Engineer
+    modules: "*"
+    scope_level: divisions
+
+  aee:
+    label: Assistant Executive Engineer
+    modules: [proposal, tendering, execution, quality, infrastructure, contractor]
+    scope_level: divisions
+
+  je:
+    label: Junior Engineer
+    modules: [proposal, execution, quality, infrastructure]
+    scope_level: divisions
+
+  accounts:
+    label: Accounts (Divisional Accountant / AAO)
+    modules: [billing, tendering, contractor]
+    scope_level: divisions
+
+  qc_monitor:
+    label: Quality Control Monitor
+    modules: [quality, execution, infrastructure]
+    scope_level: state

@@ -1,0 +1,77 @@
+# ============================================================
+#  IWAMIS-AI — fully separate from SAHAYAK-AI on the same server.
+#  Own compose project ("iwamis"), network, volumes, ports, secrets.
+#  Uses NONE of: sahayak-net, ihrms_pgdata, sahayak_pgdata, hf_cache,
+#  ports 3000/8000/5434/5436, ~/sahayak-deploy/.env.
+#  Ollama on the host is SHARED (called over HTTP, never reconfigured).
+#
+#  Run from the repo root on the server:
+#     docker compose -p iwamis up -d
+# ============================================================
+name: iwamis
+
+services:
+  iwamis-db:
+    image: postgis/postgis:16-3.4
+    container_name: iwamis-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${IWAMIS_PG_SUPERUSER_PASSWORD:?set in .env}
+    volumes:
+      - iwamis_pgdata:/var/lib/postgresql/data
+      - ${IWAMIS_DUMP_DIR:?set in .env}:/dump:ro          # dump folder, read-only
+    ports:
+      - "127.0.0.1:5440:5432"                              # localhost-only
+    cpus: 2.0                                              # protect live SAHAYAK on the same box
+    mem_limit: 4g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [iwamis-net]
+
+  iwamis-backend:
+    build: ./backend
+    container_name: iwamis-backend
+    restart: unless-stopped
+    depends_on:
+      iwamis-db:
+        condition: service_healthy
+    environment:
+      DATA_DB_URL: "postgresql+asyncpg://iwamis_ro:${IWAMIS_RO_PASSWORD}@iwamis-db:5432/iwamis_jkpwd"
+      STATE_DB_URL: "postgresql+asyncpg://iwamis_app:${IWAMIS_APP_PASSWORD}@iwamis-db:5432/iwamis_state"
+      JWT_SECRET: "${JWT_SECRET:?set in .env}"
+      OLLAMA_BASE_URL: "http://host.docker.internal:11434"
+      LLM_ENABLED: "${LLM_ENABLED:-true}"
+      LLM_FAST_MODEL: "${LLM_FAST_MODEL:-llama3.2:3b}"
+      LLM_HEAVY_MODEL: "${LLM_HEAVY_MODEL:-llama3.1:8b}"
+      LLM_KEEP_ALIVE: "${LLM_KEEP_ALIVE:-5m}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://192.168.3.2:3010}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./domains/wamis:/domains/wamis:ro
+    ports:
+      - "127.0.0.1:8010:8000"                              # debugging only; users go via the frontend
+    cpus: 1.0
+    mem_limit: 1g
+    networks: [iwamis-net]
+
+  iwamis-frontend:
+    build: ./frontend
+    container_name: iwamis-frontend
+    restart: unless-stopped
+    depends_on: [iwamis-backend]
+    ports:
+      - "3010:80"
+    networks: [iwamis-net]
+
+volumes:
+  iwamis_pgdata:
+    name: iwamis_pgdata
+
+networks:
+  iwamis-net:
+    name: iwamis-net
+    driver: bridge

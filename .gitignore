@@ -1,0 +1,18 @@
+# secrets & data — never in git
+.env
+*.env
+!.env.example
+*.backup
+*.dump
+*.sql
+*.ppsx
+*.pptx
+logs/
+# build artefacts
+node_modules/
+frontend/dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/

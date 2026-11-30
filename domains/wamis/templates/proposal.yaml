@@ -1,0 +1,71 @@
+# 04 Project / Work Proposal — AA / TS pipeline
+module: proposal
+templates:
+  - id: proposal.kpi_pipeline
+    title: Proposal pipeline (AA / TS)
+    kpi: true
+    terms: [work, aa, ts, sanctioned_amount]
+    keywords: [pipeline, pending, proposals, approved, sanctioned]
+    scope: {level: division, column: p.division}
+    filters:
+      district: "p.district = :district"
+      division: "p.division = :division"
+      scheme: "p.scheme = :scheme"
+    sql: |
+      SELECT count(*)                                                          AS proposals,
+             count(*) FILTER (WHERE p.aa_approval_date IS NOT NULL)            AS aa_approved,
+             count(*) FILTER (WHERE p.ts_approval_date IS NOT NULL)            AS ts_approved,
+             count(*) FILTER (WHERE p.aa_approval_date IS NOT NULL
+                                AND p.ts_approval_date IS NULL)                AS aa_awaiting_ts,
+             round(coalesce(sum(p.approve_amount) FILTER (WHERE p.aa_approval_date IS NOT NULL),0)::numeric,2) AS aa_sanctioned_amount
+      FROM jkpwd.project p
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      proposals: Proposals
+      aa_approved: AA approved
+      ts_approved: TS approved
+      aa_awaiting_ts: AA approved, awaiting TS
+      aa_sanctioned_amount: Sanctioned amount at AA (unit TBC)
+    answer: "There are {proposals} proposals: {aa_approved} have Administrative Approval and {ts_approved} have Technical Sanction; {aa_awaiting_ts} are AA-approved but awaiting TS. Total amount sanctioned at AA is {aa_sanctioned_amount}."
+
+  - id: proposal.awaiting_ts_list
+    title: AA-approved works awaiting Technical Sanction
+    terms: [aa, ts]
+    keywords: [awaiting ts, pending ts, ts pending, not sanctioned, list]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+      district: "p.district = :district"
+    sql: |
+      SELECT p.project_id, p.project_title, d.division_name,
+             p.aa_approval_date::date AS aa_date,
+             (current_date - p.aa_approval_date::date) AS days_since_aa,
+             round(coalesce(p.approve_amount,0)::numeric,2) AS sanctioned_amount
+      FROM jkpwd.project p
+      LEFT JOIN jkpwd.division d ON d.division_id = p.division
+      WHERE p.aa_approval_date IS NOT NULL AND p.ts_approval_date IS NULL {{scope}} {{filters}}
+      ORDER BY days_since_aa DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 20
+
+  - id: proposal.by_scheme
+    title: Sanctioned works and amount by scheme
+    terms: [sanctioned_amount, work]
+    keywords: [by scheme, scheme wise, schemewise, per scheme]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT coalesce(s.scheme_name,'(no scheme)') AS scheme_name,
+             count(*) AS works,
+             round(coalesce(sum(p.approve_amount),0)::numeric,2) AS sanctioned_amount
+      FROM jkpwd.project p
+      LEFT JOIN jkpwd.finance_scheme s ON s.scheme_id = p.scheme
+      WHERE p.aa_approval_date IS NOT NULL {{scope}} {{filters}}
+      GROUP BY s.scheme_name
+      ORDER BY sanctioned_amount DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 20

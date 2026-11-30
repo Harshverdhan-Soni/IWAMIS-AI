@@ -1,0 +1,92 @@
+# ============================================================
+#  WAMIS module registry — the 12 IWAMS modules (from the IWAMS
+#  product presentation). phase: 1 = built now, 1b = next, later = out of scope for now.
+#  Only modules with phase 1 (or enabled: true) are served by the API.
+# ============================================================
+modules:
+  - id: hr
+    code: "01"
+    name: Human Resource Management
+    phase: later
+    enabled: false
+    note: Org/role tables may be read for RBAC scoping only; no HR analytics in Phase 1.
+
+  - id: contractor
+    code: "02"
+    name: Contractor Information System
+    phase: 1
+    enabled: true
+    icon: hardhat
+    summary: Enlisted contractors, class/category, validity and blacklisting.
+
+  - id: infrastructure
+    code: "03"
+    name: Infrastructure Management (Road, Bridge, Buildings)
+    phase: 1
+    enabled: true
+    icon: road
+    summary: Asset register — roads, bridges, buildings — with condition indicators.
+
+  - id: proposal
+    code: "04"
+    name: Project / Work Proposal
+    phase: 1
+    enabled: true
+    icon: file
+    summary: Proposals, Administrative Approval (AA) and Technical Sanction (TS).
+
+  - id: tendering
+    code: "05"
+    name: Tendering & BOQ
+    phase: 1
+    enabled: true
+    icon: gavel
+    summary: Tenders, estimated vs allotted cost, contracts awarded.
+
+  - id: execution
+    code: "06"
+    name: Project Execution
+    phase: 1
+    enabled: true
+    icon: progress
+    summary: Physical progress, delays, Extension of Time (EOT).
+
+  - id: quality
+    code: "07"
+    name: Quality Control
+    phase: 1
+    enabled: true
+    icon: check
+    summary: Quality inspections, overall grading, test reports.
+
+  - id: billing
+    code: "08"
+    name: Billing and Accounting
+    phase: 1
+    enabled: true
+    icon: rupee
+    summary: Running/final bills, bill box, passed amounts, scheme allocations.
+
+  - id: maintenance
+    code: "09"
+    name: Maintenance
+    phase: 1b
+    enabled: false
+
+  - id: safety
+    code: "10"
+    name: Safety Audit (Road, Bridge, Buildings)
+    phase: 1b
+    enabled: false
+
+  - id: snow
+    code: "11"
+    name: Snow Clearance
+    phase: 1b
+    enabled: false
+
+  - id: citizen
+    code: "12"
+    name: Citizen's Charter
+    phase: later
+    enabled: false

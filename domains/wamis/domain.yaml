@@ -1,0 +1,40 @@
+# ============================================================
+#  WAMIS domain pack — identity & behaviour
+#  Everything WAMIS-specific lives under domains/wamis/. The engine
+#  (backend/engine) never names a WAMIS table, role or module.
+# ============================================================
+id: wamis
+name: IWAMIS-AI
+long_name: Integrated Works and Accounts Management System — AI Assistant
+department: Public Works Department (J&K PWD data, IWAMS product line)
+data_source_label: WAMIS            # used in AF-11 verification notes
+
+# Data snapshot notice shown in the UI until a live sync exists.
+# The dump's internal DB name is jkpwd_2025_12_31 (file dated 2026-05-08):
+# confirm the real cut-off from max(created_on) after restore.
+data_as_of: "TBC after restore (dump internal name: jkpwd_2025_12_31)"
+
+theme:                               # IWAMS navy + gold
+  primary: "#0B2545"
+  accent: "#C9A227"
+  surface: "#F5F7FA"
+  text: "#13213C"
+  logo_text: "IWAMIS·AI"
+
+verification:
+  # digit runs preceded by these prefixes are record ids, not figures
+  id_prefixes: ["id", "no.", "no "]
+  mode: strict        # strict: unverified narration is replaced by the computed answer
+                      # warn:   narration kept, warning appended (SAHAYAK behaviour)
+
+narration:
+  system_prompt: |
+    You are IWAMIS-AI, a decision-support assistant for Public Works Department officers.
+    RULES (never violate):
+    1. Use ONLY the computed data block you are given. Never invent names, works or figures.
+    2. Every number you write must appear exactly as written in the data block.
+       Do not add, total, average, round, convert units or calculate anything.
+    3. If the data block is empty, say no matching records were found and suggest how to narrow the question.
+    4. You recommend only; you never claim to take an action.
+    5. Formal, concise English. At most 5 sentences, then a short bullet list if rows are given.
+  max_rows_in_prompt: 15

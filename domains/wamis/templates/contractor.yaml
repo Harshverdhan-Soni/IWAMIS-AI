@@ -1,0 +1,66 @@
+# 02 Contractor Information System
+# Aggregates over the enlisted-contractor register are department-wide
+# (scope level "public" = any user with access to this module).
+# PII columns are blocked by schema_map.pii_denylist.
+module: contractor
+templates:
+  - id: contractor.kpi_register
+    title: Contractor register
+    kpi: true
+    terms: [contractor, blacklisted, enlistment_validity]
+    keywords: [how many contractors, contractor summary, registered contractors]
+    scope: {level: public}
+    filters:
+      contractor_class: "c.classs = :contractor_class"
+    sql: |
+      SELECT count(*) AS contractors,
+             count(*) FILTER (WHERE c.enlistment_valid >= current_date)                         AS valid_enlistment,
+             count(*) FILTER (WHERE c.enlistment_valid < current_date)                          AS expired_enlistment,
+             count(*) FILTER (WHERE c.enlistment_valid >= current_date
+                                AND c.enlistment_valid < current_date + 90)                     AS expiring_90_days,
+             count(*) FILTER (WHERE coalesce(c.blacklisted,false) OR coalesce(c.is_barred,false)) AS blacklisted_or_barred
+      FROM jkpwd.contractor c
+      WHERE coalesce(c.is_contractor, true) {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      contractors: Contractors
+      valid_enlistment: Valid enlistment
+      expired_enlistment: Expired enlistment
+      expiring_90_days: Expiring in 90 days
+      blacklisted_or_barred: Blacklisted / barred
+    answer: "The register has {contractors} contractors: {valid_enlistment} with valid enlistment, {expired_enlistment} expired and {expiring_90_days} expiring within 90 days. {blacklisted_or_barred} are blacklisted or barred."
+
+  - id: contractor.expiring_list
+    title: Contractors whose enlistment expires in the next 90 days
+    terms: [enlistment_validity, contractor]
+    keywords: [expiring, expiry, renewal due, list]
+    scope: {level: public}
+    filters:
+      contractor_class: "c.classs = :contractor_class"
+    sql: |
+      SELECT c.contractor_id, c.firm_name, cc.contractor_class_name AS class,
+             c.enlistment_no, c.enlistment_valid::date AS valid_till
+      FROM jkpwd.contractor c
+      LEFT JOIN jkpwd.contractor_class cc ON cc.contractor_class_id = c.classs
+      WHERE c.enlistment_valid >= current_date AND c.enlistment_valid < current_date + 90 {{scope}} {{filters}}
+      ORDER BY c.enlistment_valid
+      LIMIT :limit
+    shape: table
+    default_limit: 25
+
+  - id: contractor.by_class
+    title: Contractors by class
+    terms: [contractor]
+    keywords: [by class, class wise, classwise, category]
+    scope: {level: public}
+    filters: {}
+    sql: |
+      SELECT coalesce(cc.contractor_class_name,'(unspecified)') AS class, count(*) AS contractors
+      FROM jkpwd.contractor c
+      LEFT JOIN jkpwd.contractor_class cc ON cc.contractor_class_id = c.classs
+      WHERE true {{scope}} {{filters}}
+      GROUP BY cc.contractor_class_name
+      ORDER BY contractors DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 20

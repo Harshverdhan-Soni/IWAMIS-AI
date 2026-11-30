@@ -1,0 +1,68 @@
+# 03 Infrastructure Management — roads, bridges, buildings
+module: infrastructure
+templates:
+  - id: infrastructure.kpi_assets
+    title: Asset register
+    kpi: true
+    terms: [road_length, pci]
+    keywords: [assets, how many roads, bridges, buildings, asset summary]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+      district: "r.district_id = :district"
+    sql: |
+      SELECT count(*) AS roads,
+             round(coalesce(sum(r.length_of_road),0)::numeric,2) AS total_road_length,
+             round(avg(r.pci_value)::numeric,1) AS avg_pci,
+             (SELECT count(*) FROM jkpwd.infrastructure_bridge b WHERE true {{scope:b.division_id}} {{filters:division=b.division_id = :division;district=b.district_id = :district}}) AS bridges,
+             (SELECT count(*) FROM jkpwd.infrastructure_building g WHERE true {{scope:g.division_id}} {{filters:division=g.division_id = :division;district=g.district_id = :district}}) AS buildings
+      FROM jkpwd.infrastructure_road r
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      roads: Roads
+      total_road_length: Total road length (unit TBC)
+      avg_pci: Average PCI
+      bridges: Bridges
+      buildings: Buildings
+    answer: "The register holds {roads} roads with a total length of {total_road_length}, average PCI {avg_pci}; plus {bridges} bridges and {buildings} buildings."
+
+  - id: infrastructure.poor_roads
+    title: Roads in poorest condition (lowest PCI)
+    terms: [pci]
+    keywords: [poor condition, worst roads, low pci, repair needed, maintenance priority]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+      district: "r.district_id = :district"
+    sql: |
+      SELECT r.infrastructure_road_id, r.road_number, r.road_name, d.division_name,
+             r.pci_value, round(coalesce(r.length_of_road,0)::numeric,2) AS length_of_road,
+             r.last_resurfacing_date::date AS last_resurfaced
+      FROM jkpwd.infrastructure_road r
+      LEFT JOIN jkpwd.division d ON d.division_id = r.division_id
+      WHERE r.pci_value IS NOT NULL {{scope}} {{filters}}
+      ORDER BY r.pci_value ASC
+      LIMIT :limit
+    shape: table
+    default_limit: 20
+
+  - id: infrastructure.roads_by_division
+    title: Road network by division
+    terms: [road_length]
+    keywords: [by division, division wise, road network]
+    scope: {level: division, column: r.division_id}
+    filters:
+      district: "r.district_id = :district"
+    sql: |
+      SELECT d.division_name, count(*) AS roads,
+             round(coalesce(sum(r.length_of_road),0)::numeric,2) AS total_length,
+             round(avg(r.pci_value)::numeric,1) AS avg_pci
+      FROM jkpwd.infrastructure_road r
+      LEFT JOIN jkpwd.division d ON d.division_id = r.division_id
+      WHERE true {{scope}} {{filters}}
+      GROUP BY d.division_name
+      ORDER BY total_length DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 25

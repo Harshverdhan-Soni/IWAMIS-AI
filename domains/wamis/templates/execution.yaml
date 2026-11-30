@@ -1,0 +1,97 @@
+# 06 Project Execution — physical progress, delays, EOT
+module: execution
+templates:
+  - id: execution.kpi_overview
+    title: Execution overview
+    kpi: true
+    terms: [work, in_progress, completed, delayed, progress]
+    keywords: [overview, summary, status of works, how are works]
+    scope: {level: division, column: p.division}
+    filters:
+      district: "p.district = :district"
+      division: "p.division = :division"
+      scheme: "p.scheme = :scheme"
+    sql: |
+      SELECT
+        count(*) FILTER (WHERE coalesce(p.progress,0) > 0 AND coalesce(p.progress,0) < 100) AS works_in_progress,
+        count(*) FILTER (WHERE coalesce(p.progress,0) >= 100)                              AS works_completed,
+        count(*) FILTER (WHERE p.commence_date IS NOT NULL AND p.scheduled_days IS NOT NULL
+                           AND p.commence_date + make_interval(days => p.scheduled_days) < now()
+                           AND coalesce(p.progress,0) < 100)                               AS works_delayed,
+        round(avg(p.progress) FILTER (WHERE coalesce(p.progress,0) > 0 AND coalesce(p.progress,0) < 100)::numeric, 1) AS avg_progress_ongoing
+      FROM jkpwd.project p
+      WHERE p.aa_approval_date IS NOT NULL {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      works_in_progress: Works in progress
+      works_completed: Works completed
+      works_delayed: Works delayed
+      avg_progress_ongoing: Avg. progress of ongoing works (%)
+    answer: "Of AA-approved works, {works_in_progress} are in progress, {works_completed} are completed and {works_delayed} are past their scheduled completion date; ongoing works average {avg_progress_ongoing}% progress."
+
+  - id: execution.delayed_works_list
+    title: Works delayed beyond scheduled completion
+    terms: [delayed, work]
+    keywords: [which works, list, show, most delayed, longest delay]
+    scope: {level: division, column: p.division}
+    filters:
+      district: "p.district = :district"
+      division: "p.division = :division"
+      scheme: "p.scheme = :scheme"
+    sql: |
+      SELECT p.project_id, p.project_title, d.division_name,
+             round(coalesce(p.progress,0)::numeric,1) AS progress_pct,
+             (p.commence_date + make_interval(days => p.scheduled_days))::date AS scheduled_completion,
+             (current_date - (p.commence_date + make_interval(days => p.scheduled_days))::date) AS days_overdue
+      FROM jkpwd.project p
+      LEFT JOIN jkpwd.division d ON d.division_id = p.division
+      WHERE p.commence_date IS NOT NULL AND p.scheduled_days IS NOT NULL
+        AND p.commence_date + make_interval(days => p.scheduled_days) < now()
+        AND coalesce(p.progress,0) < 100 {{scope}} {{filters}}
+      ORDER BY days_overdue DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 20
+
+  - id: execution.eot_summary
+    title: Extension of Time (EOT) requests
+    kpi: true
+    terms: [eot]
+    keywords: [eot requests, extensions granted, days extended]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT count(*) AS eot_requests,
+             count(*) FILTER (WHERE e.approved_days IS NOT NULL AND e.approved_days > 0) AS eot_granted,
+             coalesce(sum(e.approved_days),0) AS total_days_granted
+      FROM jkpwd.project_extend_time_request e
+      JOIN jkpwd.project p ON p.project_id = e.project_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      eot_requests: EOT requests
+      eot_granted: EOT granted
+      total_days_granted: Total days granted
+    answer: "There are {eot_requests} EOT requests, of which {eot_granted} were granted, totalling {total_days_granted} days."
+
+  - id: execution.progress_by_division
+    title: Physical progress by division
+    terms: [progress, work]
+    keywords: [by division, division wise, divisionwise, compare divisions, ranking]
+    scope: {level: division, column: p.division}
+    filters:
+      district: "p.district = :district"
+    sql: |
+      SELECT d.division_name,
+             count(*) AS works,
+             count(*) FILTER (WHERE coalesce(p.progress,0) >= 100) AS completed,
+             round(avg(coalesce(p.progress,0))::numeric,1) AS avg_progress_pct
+      FROM jkpwd.project p
+      LEFT JOIN jkpwd.division d ON d.division_id = p.division
+      WHERE p.aa_approval_date IS NOT NULL {{scope}} {{filters}}
+      GROUP BY d.division_name
+      ORDER BY works DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 25

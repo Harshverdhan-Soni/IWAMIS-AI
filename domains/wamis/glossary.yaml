@@ -1,0 +1,149 @@
+# ============================================================
+#  WAMIS business glossary / semantic layer
+#  - synonyms: officer phrasing → canonical term (used by the router)
+#  - definition: shown to users ("what does X mean?") and kept consistent
+#    across every template that computes the term
+#  - weight: routing weight (default 3; generic words lower)
+#  - status: confirmed | TBC  (TBC = assumption to verify against live data
+#    and with PWD users before go-live)
+# ============================================================
+terms:
+  work:
+    synonyms: [work, works, project, projects, scheme work, job]
+    definition: A row in jkpwd.project — one proposed/sanctioned work.
+    weight: 1          # generic word: weak routing signal
+    status: confirmed
+
+  aa:
+    synonyms: [aa, administrative approval, admin approval, a/a]
+    definition: Administrative Approval — project.aa_approval_date is set.
+    status: confirmed
+
+  ts:
+    synonyms: [ts, technical sanction, tech sanction, t/s]
+    definition: Technical Sanction — project.ts_approval_date is set.
+    status: confirmed
+
+  sanctioned_amount:
+    synonyms: [sanctioned amount, approved amount, aa amount, sanctioned cost, approved cost]
+    definition: project.approve_amount (amount approved at AA).
+    unit: TBC          # rupees or lakhs? confirm from values after restore
+    status: TBC
+
+  ts_amount:
+    synonyms: [ts amount, technically sanctioned amount]
+    definition: project.ts_approve_amount.
+    unit: TBC
+    status: TBC
+
+  scheduled_completion:
+    synonyms: [due date, scheduled completion, completion date, deadline]
+    definition: project.commence_date + project.scheduled_days.
+    status: TBC        # confirm scheduled_days is the contract period in days
+
+  delayed:
+    synonyms: [delayed, overdue, behind schedule, late, lagging, slipped, delay]
+    definition: >
+      A work whose scheduled completion date has passed and whose physical
+      progress (project.progress) is below 100%. Approved EOT is NOT yet
+      added to the due date (TBC: decide whether delay should be measured
+      after approved_days from project_extend_time_request).
+    status: TBC
+
+  in_progress:
+    synonyms: [ongoing, in progress, running, under execution, active works]
+    definition: Works with project.progress greater than 0 and less than 100.
+    status: TBC
+
+  completed:
+    synonyms: [completed, finished, done, 100 percent]
+    definition: Works with project.progress >= 100.
+    status: TBC
+
+  progress:
+    synonyms: [progress, physical progress, percentage complete, completion percentage]
+    definition: project.progress (percent, 0–100).
+    status: TBC
+
+  eot:
+    synonyms: [eot, extension of time, time extension, extension]
+    definition: A row in jkpwd.project_extend_time_request. approved_days = days granted.
+    status: confirmed
+
+  tender:
+    synonyms: [tender, tenders, nit, bid, bids]
+    definition: A row in jkpwd.tender.
+    status: confirmed
+
+  estimated_cost:
+    synonyms: [estimated cost, tender value, put to tender cost]
+    definition: tender.estimated_cost.
+    unit: TBC
+    status: TBC
+
+  allotted_cost:
+    synonyms: [allotted cost, awarded cost, contract value, allotted amount]
+    definition: tender.alloted_cost (cost at award).
+    unit: TBC
+    status: TBC
+
+  contractor:
+    synonyms: [contractor, contractors, firm, firms, agency]
+    definition: A row in jkpwd.contractor (personal/bank fields are never exposed).
+    weight: 2
+    status: confirmed
+
+  enlistment_validity:
+    synonyms: [enlistment, registration validity, valid till, expiring, expiry, expired]
+    definition: contractor.enlistment_valid — date the enlistment is valid until.
+    status: TBC
+
+  blacklisted:
+    synonyms: [blacklisted, blacklist, debarred, barred]
+    definition: contractor.blacklisted = true (or is_barred = true).
+    status: confirmed
+
+  quality_inspection:
+    synonyms: [quality inspection, qc inspection, inspection, quality check, qc]
+    definition: A row in jkpwd.quality_control (2-tier quality monitoring visit).
+    status: confirmed
+
+  overall_grade:
+    synonyms: [grade, grading, overall grading, quality grade, rating]
+    definition: quality_control.overall_grading, labelled via quality_grade_mst.
+    status: TBC        # confirm overall_grading stores quality_grade_mst.grading_id
+
+  running_bill:
+    synonyms: [running bill, ra bill, running account bill, bill, bills]
+    definition: A row in jkpwd.account_running_account_bill; bill_value = value of this bill.
+    status: TBC
+
+  bill_box:
+    synonyms: [bill box, bills received, bills in accounts, treasury bill, payment]
+    definition: jkpwd.acc_bill_box_txn — bills received in accounts; amount_pass = amount passed.
+    status: TBC
+
+  pci:
+    synonyms: [pci, pavement condition, road condition, condition index]
+    definition: infrastructure_road.pci_value (Pavement Condition Index).
+    status: TBC        # confirm scale (0–100?) and the "poor" threshold
+
+  road_length:
+    synonyms: [road length, length of road, km of road, network length]
+    definition: Sum of infrastructure_road.length_of_road.
+    unit: TBC          # km or m
+    status: TBC
+
+# Integer status codes seen in the schema — meanings MUST be confirmed from
+# the WAMIS application code or with PWD users before templates rely on them.
+codes:
+  project.status: TBC
+  project.progress_status: TBC
+  project.ts_status: TBC
+  tender.status: TBC
+  boq_contract.status: TBC
+  project_extend_time_request.status: TBC
+  account_running_account_bill.status: TBC
+  account_running_account_bill.bill_type: TBC   # running vs final
+  acc_bill_box_txn.bill_in_status: TBC
+  contractor.status: TBC

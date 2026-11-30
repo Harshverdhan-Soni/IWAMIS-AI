@@ -1,0 +1,94 @@
+# backend/engine/orchestrator.py
+# question → (RBAC) → template routing → SQL in code → AF-11-verified narration
+#
+#   1. definition questions answered from the glossary
+#   2. deterministic routing (glossary + keywords), restricted to modules the
+#      user may access; small-model fallback picks from a shortlist only
+#   3. template rendered with scope + filters as BOUND params, run read-only
+#   4. small model narrates the computed block; AF-11 verifies every figure.
+#      strict mode: an unverified narration is replaced by the deterministic
+#      answer (numbers straight from code), so no unverified figure is shown.
+from __future__ import annotations
+
+import logging
+
+from engine import verification
+from engine.auth.rbac import AccessDenied, Principal, allowed_modules, check_module
+from engine.config import settings
+from engine.db import run_select
+from engine.domain import DomainPack, Template
+from engine.entities import EntityIndex
+from engine.formatting import data_block, deterministic_answer
+from engine.llm import client as llm
+from engine.routing import definition_answer, is_confident, rank
+from engine.sqlbuild import render
+
+log = logging.getLogger("iwamis.orchestrator")
+
+
+def scope_label(p: Principal, labels: dict) -> str:
+    base = "all divisions" if p.scope_level == "state" else f"your {len(p.scope_ids)} assigned division(s)"
+    extra = ", ".join(f"{k}: {v}" for k, v in labels.items())
+    return f"{base}{' — ' + extra if extra else ''}"
+
+
+async def run_template(pack: DomainPack, t: Template, p: Principal, params: dict) -> list[dict]:
+    check_module(pack.roles, pack.enabled_modules, p, t.module)
+    sql, bound = render(t, p, params)
+    return await run_select(sql, bound)
+
+
+async def answer(pack: DomainPack, entities: EntityIndex, p: Principal, question: str,
+                 module_hint: str | None = None) -> dict:
+    mods = allowed_modules(pack.roles, pack.enabled_modules, p.role)
+    base = {"question": question, "template": None, "rows": [], "shape": None,
+            "verification": None, "mode": "none", "entities": {}, "suggestions": []}
+
+    d = definition_answer(pack, question)
+    if d:
+        return {**base, "answer": d, "mode": "glossary"}
+
+    cands = rank(pack, question, mods, module_hint)
+    chosen: Template | None = cands[0].template if is_confident(cands) else None
+    if not chosen and cands and settings.LLM_ENABLED:
+        tid = await llm.choose_template(question, [(c.template.id, c.template.title) for c in cands[:5]])
+        chosen = pack.templates.get(tid) if tid else None
+    if not chosen:
+        pool = [c.template for c in cands[:4]] or [t for t in pack.templates.values() if t.module in mods][:6]
+        return {**base, "answer": "I couldn't match that to one of the analyses you have access to. "
+                                  "Try one of these, or rephrase:",
+                "mode": "clarify", "suggestions": [{"id": t.id, "title": t.title, "module": t.module} for t in pool]}
+
+    params, labels = entities.extract(question)
+    try:
+        rows = await run_template(pack, chosen, p, params)
+    except AccessDenied as e:
+        return {**base, "answer": f"Access denied: {e}", "mode": "denied", "template": chosen.id}
+
+    sl = scope_label(p, labels)
+    computed = deterministic_answer(chosen, rows, sl)
+    block = data_block(chosen, rows, sl, pack.domain.get("narration", {}).get("max_rows_in_prompt", 15))
+    result = {**base, "template": chosen.id, "title": chosen.title, "module": chosen.module,
+              "rows": rows, "shape": chosen.shape, "labels": chosen.labels, "entities": labels,
+              "scope": sl}
+
+    if not settings.LLM_ENABLED or not rows:
+        return {**result, "answer": computed, "mode": "deterministic",
+                "verification": {"status": "computed", "note": "Figures computed directly from WAMIS data."}}
+
+    try:
+        narr = await llm.narrate(pack.domain["narration"]["system_prompt"], block, question)
+    except Exception as e:
+        log.warning(f"narration failed, using computed answer: {e}")
+        return {**result, "answer": computed, "mode": "deterministic",
+                "verification": {"status": "computed", "note": "LLM unavailable — figures computed directly."}}
+
+    vr = verification.verify_answer(narr, block)
+    vmode = pack.domain.get("verification", {}).get("mode", "strict")
+    if vr.status == "flagged" and vmode == "strict":
+        return {**result, "answer": computed, "mode": "deterministic",
+                "verification": {**vr.to_dict(), "note": vr.note + " The narration was withheld; "
+                                 "the figures shown are computed directly from WAMIS data."}}
+    if vr.status == "flagged":
+        narr += f"\n\n⚠ VERIFICATION — {vr.note}"
+    return {**result, "answer": narr, "mode": "narrated", "verification": vr.to_dict()}

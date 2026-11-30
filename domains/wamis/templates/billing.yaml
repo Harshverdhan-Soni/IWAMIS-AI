@@ -1,0 +1,90 @@
+# 08 Billing and Accounting
+module: billing
+templates:
+  - id: billing.kpi_bills
+    title: Running account bills
+    kpi: true
+    terms: [running_bill]
+    keywords: [bills, billing summary, how many bills, bill value]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT count(*) AS ra_bills,
+             count(DISTINCT b.project_id) AS works_billed,
+             round(coalesce(sum(b.bill_value),0)::numeric,2) AS total_bill_value,
+             count(*) FILTER (WHERE b.dated >= current_date - 30) AS bills_last_30_days
+      FROM jkpwd.account_running_account_bill b
+      JOIN jkpwd.project p ON p.project_id = b.project_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      ra_bills: RA bills
+      works_billed: Works billed
+      total_bill_value: Total bill value (unit TBC)
+      bills_last_30_days: Bills (last 30 days)
+    answer: "{ra_bills} running account bills worth {total_bill_value} have been raised on {works_billed} works; {bills_last_30_days} were raised in the last 30 days."
+
+  - id: billing.bill_box_summary
+    title: Bills received and passed in accounts (bill box)
+    kpi: true
+    terms: [bill_box]
+    keywords: [passed, amount passed, bill box, payments, received in accounts]
+    scope: {level: division, column: x.division_id}
+    filters:
+      division: "x.division_id = :division"
+    sql: |
+      SELECT count(*) AS bills_received,
+             round(coalesce(sum(x.total_amount),0)::numeric,2) AS amount_received,
+             round(coalesce(sum(x.amount_pass),0)::numeric,2)  AS amount_passed,
+             count(*) FILTER (WHERE x.final_approval_date IS NOT NULL) AS bills_finally_approved
+      FROM jkpwd.acc_bill_box_txn x
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      bills_received: Bills received
+      amount_received: Amount received (unit TBC)
+      amount_passed: Amount passed (unit TBC)
+      bills_finally_approved: Finally approved
+    answer: "{bills_received} bills totalling {amount_received} were received in accounts; {amount_passed} has been passed and {bills_finally_approved} bills have final approval."
+
+  - id: billing.top_billed_works
+    title: Works with the highest billed value
+    terms: [running_bill, work]
+    keywords: [highest, top, most billed, largest bills]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT p.project_id, p.project_title, d.division_name,
+             count(*) AS ra_bills,
+             round(coalesce(sum(b.bill_value),0)::numeric,2) AS total_bill_value,
+             round(coalesce(p.approve_amount,0)::numeric,2) AS sanctioned_amount
+      FROM jkpwd.account_running_account_bill b
+      JOIN jkpwd.project p ON p.project_id = b.project_id
+      LEFT JOIN jkpwd.division d ON d.division_id = p.division
+      WHERE true {{scope}} {{filters}}
+      GROUP BY p.project_id, p.project_title, d.division_name, p.approve_amount
+      ORDER BY total_bill_value DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 15
+
+  - id: billing.scheme_allocation
+    title: Scheme allocations by financial year
+    terms: [sanctioned_amount]
+    keywords: [allocation, budget, scheme allocation, financial year]
+    scope: {level: public}
+    filters:
+      scheme: "a.scheme_id = :scheme"
+      fy: "a.financial_year = :fy"
+    sql: |
+      SELECT s.scheme_name, a.financial_year,
+             round(coalesce(a.allocation_amount,0)::numeric,2) AS allocation_amount
+      FROM jkpwd.finance_scheme_allocation a
+      JOIN jkpwd.finance_scheme s ON s.scheme_id = a.scheme_id
+      WHERE true {{scope}} {{filters}}
+      ORDER BY a.financial_year DESC, allocation_amount DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 25
