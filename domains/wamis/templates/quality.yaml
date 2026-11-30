@@ -9,6 +9,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "q.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND q.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT count(*) AS inspections,
              count(DISTINCT q.project_id) AS works_inspected,
@@ -32,6 +35,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "q.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND q.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT coalesce(g.grading_name, '(ungraded)') AS grade, count(*) AS inspections
       FROM jkpwd.quality_control q
@@ -54,6 +60,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "q.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND q.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT q.inspection_date::date AS inspection_date, p.project_title, d.division_name,
              q.monitor_designation, coalesce(g.grading_name,'(ungraded)') AS grade
@@ -74,6 +83,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "q.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND q.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT to_char(date_trunc('month', q.inspection_date), 'YYYY-MM') AS month,
              count(*) AS inspections
@@ -95,3 +107,27 @@ templates:
         rise: "Inspections are projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: confirm monitor availability and lab-testing capacity for {peak_month}."
         stable: "Inspection volume is projected to stay broadly steady ({change_pct}% vs {basis})."
         seasonal: "Fewest inspections expected in {low_month} — plan winter-season visits early."
+
+  - id: quality.trace_inspections
+    title: Quality inspections
+    hidden: true
+    group: quality
+    scope: {level: division, column: p.division}
+    filters:
+      project: "p.project_id = :project"
+    sql: |
+      SELECT q.inspection_date, q.monitor_designation, coalesce(g.grading_name, '(ungraded)') AS grade,
+             q.is_joint_visit AS joint_visit
+      FROM jkpwd.quality_control q
+      JOIN jkpwd.project p ON p.project_id = q.project_id
+      LEFT JOIN jkpwd.quality_grade_mst g ON g.grading_id = q.overall_grading
+      WHERE true {{scope}} {{filters}}
+      ORDER BY q.inspection_date DESC NULLS LAST
+      LIMIT :limit
+    shape: table
+    default_limit: 20
+    labels:
+      inspection_date: Inspected on
+      monitor_designation: Inspected by
+      grade: Overall grade
+      joint_visit: Joint visit

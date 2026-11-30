@@ -27,13 +27,13 @@ terms:
   sanctioned_amount:
     synonyms: [sanctioned amount, approved amount, aa amount, sanctioned cost, approved cost]
     definition: project.approve_amount (amount approved at AA).
-    unit: TBC          # rupees or lakhs? confirm from values after restore
+    unit: lakh         # IWAMS screens show amounts "in Lakhs" (confirmed from live dashboard screenshots)
     status: TBC
 
   ts_amount:
     synonyms: [ts amount, technically sanctioned amount]
     definition: project.ts_approve_amount.
-    unit: TBC
+    unit: lakh         # per IWAMS screens
     status: TBC
 
   scheduled_completion:
@@ -78,13 +78,13 @@ terms:
   estimated_cost:
     synonyms: [estimated cost, tender value, put to tender cost]
     definition: tender.estimated_cost.
-    unit: TBC
+    unit: lakh         # per IWAMS screens
     status: TBC
 
   allotted_cost:
     synonyms: [allotted cost, awarded cost, contract value, allotted amount]
     definition: tender.alloted_cost (cost at award).
-    unit: TBC
+    unit: lakh         # per IWAMS screens
     status: TBC
 
   contractor:
@@ -217,7 +217,7 @@ terms:
   snow_clearance:
     synonyms: [snow, snow clearance, snow cleared, snowfall, clearing snow, snow cutter, clearance plan, clearance]
     definition: jkpwd.snow_clearance_planning (assigned) and jkpwd.snow_clearance_tracking (cleared, length, times).
-    unit: TBC          # length_of_clearance — km or m
+    unit: km           # IWAMS snow dashboard shows planned/recorded length in km
     status: TBC
 
   grievance:
@@ -246,6 +246,28 @@ terms:
     definition: Sum of infrastructure_road.length_of_road.
     unit: km           # WAMIS road list shows "ROAD LENGTH (IN KM)"
     status: confirmed
+
+  work_trace:
+    synonyms: [trace, work trace, trace work, track work, history of work, full history, everything about work, 360 view, work card]
+    definition: Work Trace — one page per work showing its journey across modules (proposal and approvals, tender and contract, extensions of time, site and quality inspections, RA bills, maintenance). Each section respects your role and division scope.
+    weight: 6
+    status: confirmed
+
+  financial_year:
+    synonyms: [financial year, fy, fiscal year]
+    definition: April–March year (e.g. 2025-26 = 1 Apr 2025 to 31 Mar 2026). Filter basis per analysis — proposals by proposal date, works by AA date, tenders by tender date, inspections/bills/evaluations/complaints/accidents/clearances by their own event date.
+    status: confirmed
+
+  asset_type:
+    synonyms: [asset type, road works, bridge works, building works]
+    definition: Road / Bridge / Building, taken from project.infra_road, infra_bridge and infra_building.
+    status: TBC        # confirm these columns are NULL when not applicable (not 0)
+
+  budget_expenditure:
+    synonyms: [budget, budget vs expenditure, budget utilisation, budget utilization, expenditure, spending, allocation vs expenditure]
+    definition: Budget = sum of finance_scheme_allocation.allocation_amount per financial year; expenditure = sum of finance_expenditure.expenditure_amount by financial year of expenditure_date.
+    unit: lakh
+    status: TBC        # confirm these are the department budget/expenditure tables and the FY text format
 
 # Integer status codes seen in the schema — meanings MUST be confirmed from
 # the WAMIS application code or with PWD users before templates rely on them.

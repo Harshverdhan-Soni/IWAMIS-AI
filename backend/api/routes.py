@@ -15,6 +15,9 @@ from engine.config import settings
 from engine.db import StateSession
 from engine.models import AppUser
 from engine.orchestrator import answer, compute_forecast, run_template, scope_label
+from engine.sqlbuild import clean_params
+from engine import trace as wtrace
+from api.state import entities as _entities
 
 router = APIRouter(prefix="/api")
 
@@ -78,7 +81,7 @@ async def glossary(p: Principal = Depends(current_user)):
 # ── modules / dashboard ─────────────────────────────────────────────
 def _tpl_meta(t):
     return {"id": t.id, "title": t.title, "shape": t.shape, "kpi": t.kpi, "labels": t.labels,
-            "chart": t.chart, "featured": t.featured,
+            "chart": t.chart, "featured": t.featured, "filters": sorted(t.filters),
             "forecast": {"series": t.forecast.get("series", t.title)} if t.forecast else None}
 
 
@@ -91,8 +94,52 @@ async def modules(p: Principal = Depends(current_user)):
             for m in pack.enabled_modules if m["id"] in ids]
 
 
+COMMON_FILTERS = ("division", "district", "fy", "asset_type")
+
+
+def _filter_args(division=None, district=None, fy=None, asset_type=None) -> dict:
+    return clean_params({"division": division, "district": district, "fy": fy, "asset_type": asset_type})
+
+
+def _filter_labels(params: dict) -> dict:
+    """Human labels of the active filters (for the scope line)."""
+    out = {}
+    for k in ("division", "district"):
+        if k in params:
+            name = next((n for i, n, _ in _entities.values.get(k, []) if i == params[k]), str(params[k]))
+            out[k] = name
+    if "fy" in params:
+        out["FY"] = params["fy"]
+    if "asset_type" in params:
+        out["asset"] = params["asset_type"].capitalize() + "s"
+    return out
+
+
+def _not_applied(t, params: dict) -> list:
+    return [k for k in params if k in COMMON_FILTERS and k not in t.filters]
+
+
+@router.get("/filters")
+async def filter_options(p: Principal = Depends(current_user)):
+    """Options for the common filter bar (division list honours the user's scope)."""
+    from datetime import date
+    divs = [(i, n) for i, n, _ in entities.values.get("division", [])]
+    if p.scope_level != "state":
+        divs = [d for d in divs if d[0] in p.scope_ids]
+    today = date.today()
+    start = today.year if today.month >= 4 else today.year - 1
+    fys = [f"{y}-{str(y + 1)[-2:]}" for y in range(start, start - 6, -1)]
+    return {"division": [{"id": i, "name": n} for i, n in sorted(divs, key=lambda x: x[1])],
+            "district": [{"id": i, "name": n} for i, n, _ in sorted(entities.values.get("district", []), key=lambda x: x[1])],
+            "fy": fys, "current_fy": fys[0],
+            "asset_type": [{"id": "road", "name": "Roads"}, {"id": "bridge", "name": "Bridges"}, {"id": "building", "name": "Buildings"}]}
+
+
 @router.get("/modules/{module_id}/kpis")
-async def module_kpis(module_id: str, p: Principal = Depends(current_user)):
+async def module_kpis(module_id: str, division: Optional[int] = None, district: Optional[int] = None,
+                      fy: Optional[str] = None, asset_type: Optional[str] = None,
+                      p: Principal = Depends(current_user)):
+    params = _filter_args(division, district, fy, asset_type)
     try:
         check_module(pack.roles, pack.enabled_modules, p, module_id)
     except AccessDenied as e:
@@ -103,14 +150,14 @@ async def module_kpis(module_id: str, p: Principal = Depends(current_user)):
         if not t.kpi:
             continue
         try:
-            rows = await run_template(pack, t, p, {})
-            out.append({**_tpl_meta(t), "values": rows[0] if rows else {}, "error": None})
+            rows = await run_template(pack, t, p, params)
+            out.append({**_tpl_meta(t), "values": rows[0] if rows else {}, "error": None, "not_applied": _not_applied(t, params)})
         except AccessDenied as e:
             out.append({**_tpl_meta(t), "values": {}, "error": str(e)})
         except Exception as e:
             out.append({**_tpl_meta(t), "values": {}, "error": "Data unavailable"})
     await log_action(p.username, p.role, f"Dashboard: {module_id}", "Query", "Completed", module_id)
-    return {"module": module_id, "scope": scope_label(p, {}), "kpis": out}
+    return {"module": module_id, "scope": scope_label(p, _filter_labels(params)), "kpis": out}
 
 
 class RunReq(BaseModel):
@@ -123,27 +170,122 @@ async def run(template_id: str, req: RunReq, p: Principal = Depends(current_user
     if not t:
         raise HTTPException(404, "Unknown analysis")
     try:
-        rows = await run_template(pack, t, p, req.params)
+        params = clean_params(req.params)
+        rows = await run_template(pack, t, p, params)
     except AccessDenied as e:
         await log_action(p.username, p.role, f"Run denied: {template_id}", "Denied", "Denied", t.module, template_id)
         raise HTTPException(403, str(e))
     await log_action(p.username, p.role, f"Run: {t.title}", "Query", "Completed", t.module, template_id)
     return {"template": template_id, "title": t.title, "shape": t.shape, "labels": t.labels,
-            "chart": t.chart, "rows": rows, "scope": scope_label(p, {})}
+            "chart": t.chart, "rows": rows, "scope": scope_label(p, _filter_labels({k: v for k, v in params.items() if k in t.filters})),
+            "not_applied": _not_applied(t, params)}
 
 
 @router.get("/templates/{template_id}/forecast")
-async def forecast_route(template_id: str, p: Principal = Depends(current_user)):
+async def forecast_route(template_id: str, division: Optional[int] = None, district: Optional[int] = None,
+                         asset_type: Optional[str] = None, p: Principal = Depends(current_user)):
     t = pack.templates.get(template_id)
     if not t or not t.forecast:
         raise HTTPException(404, "No forecast for this analysis")
     try:
-        f = await compute_forecast(pack, t, p)
+        # forecasts need full monthly history, so the financial-year filter is never applied here
+        params = {k: v for k, v in _filter_args(division, district, None, asset_type).items() if k in t.filters}
+        f = await compute_forecast(pack, t, p, params)
+        if params:
+            f["scope"] = scope_label(p, _filter_labels(params))
     except AccessDenied as e:
         await log_action(p.username, p.role, f"Forecast denied: {template_id}", "Denied", "Denied", t.module, template_id)
         raise HTTPException(403, str(e))
     await log_action(p.username, p.role, f"Forecast: {t.title}", "Query", "Completed", t.module, template_id)
     return f
+
+
+# ── home: headline strip, sidebar badges, budget ───────────────────
+async def _badges(p: Principal, cache: dict) -> dict:
+    mods = set(allowed_modules(pack.roles, pack.enabled_modules, p.role))
+    out = {}
+    for mod, items in (pack.domain.get("badges") or {}).items():
+        if mod not in mods:
+            continue
+        total, hints = 0, []
+        for b in items:
+            t = pack.templates[b["template"]]
+            fields = b.get("fields") or (t.chart or {}).get("parts", [])[:-1]
+            try:
+                row = await _cached(t, p, cache)
+            except Exception:
+                continue
+            n = sum(int(row.get(f) or 0) for f in fields)
+            total += n
+            hints.append(b.get("hint") or f"{t.title}: {n} awaiting action")
+        out[mod] = {"count": total, "hint": "; ".join(hints)}
+    return out
+
+
+async def _cached(t, p: Principal, cache: dict) -> dict:
+    if t.id not in cache:
+        rows = await run_template(pack, t, p, {})
+        cache[t.id] = rows[0] if rows else {}
+    return cache[t.id]
+
+
+@router.get("/home")
+async def home(p: Principal = Depends(current_user)):
+    cache: dict = {}
+    mods = set(allowed_modules(pack.roles, pack.enabled_modules, p.role))
+    badges = await _badges(p, cache)
+    tiles = []
+    for h in pack.domain.get("headline") or []:
+        if h.get("kind") == "pending_total":
+            if badges:
+                tiles.append({**h, "value": sum(b["count"] for b in badges.values()),
+                              "hint": "Items awaiting action across your modules (see the counts in the menu)"})
+            continue
+        if h["module"] not in mods:
+            continue
+        try:
+            row = await _cached(pack.templates[h["template"]], p, cache)
+        except Exception:
+            continue
+        tiles.append({**h, "value": row.get(h["field"])})
+    budget = None
+    bt = pack.templates.get("billing.budget_vs_expenditure")
+    if bt and bt.module in mods:
+        try:
+            rows = await run_template(pack, bt, p, {})
+            budget = {"template": bt.id, "title": bt.title, "rows": rows, "labels": bt.labels, "chart": bt.chart,
+                      "scope": scope_label(p, {})}
+        except AccessDenied:
+            budget = None
+    await log_action(p.username, p.role, "Home dashboard", "Query", "Completed")
+    return {"headline": tiles, "badges": badges, "budget": budget, "scope": scope_label(p, {}),
+            "trace_available": wtrace.available(pack, p)}
+
+
+# ── Work Trace ──────────────────────────────────────────────────────
+@router.get("/trace/search")
+async def trace_search(q: str = "", p: Principal = Depends(current_user)):
+    q = q.strip()[:80]
+    try:
+        pid = int(q) if q.isdigit() else None
+        rows = await wtrace.search(pack, p, "" if pid else q, project=pid, limit=15)
+    except AccessDenied as e:
+        raise HTTPException(403, str(e))
+    await log_action(p.username, p.role, f"Work Trace search: {q}"[:300], "Query", "Completed", query=q)
+    return {"q": q, "rows": rows}
+
+
+@router.get("/trace/{project_id}")
+async def trace_work(project_id: int, p: Principal = Depends(current_user)):
+    try:
+        tr = await wtrace.full(pack, p, project_id)
+    except AccessDenied as e:
+        await log_action(p.username, p.role, f"Work Trace denied: {project_id}", "Denied", "Denied")
+        raise HTTPException(403, str(e))
+    if not tr:
+        raise HTTPException(404, "No such work within your scope")
+    await log_action(p.username, p.role, f"Work Trace: {project_id}", "Query", "Completed", "", "work_trace")
+    return tr
 
 
 # ── chat ────────────────────────────────────────────────────────────

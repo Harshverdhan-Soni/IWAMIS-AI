@@ -18,6 +18,7 @@ TABLE_RE = re.compile(r"\b(?:FROM|JOIN)\s+([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)(?
 COLREF_RE = re.compile(r"\b([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)\b", re.I)
 FORBIDDEN_RE = re.compile(r"\b(insert|update|delete|drop|alter|create|grant|revoke|truncate|copy|"
                           r"execute|call|do|vacuum|set|reset|lock|pg_sleep|pg_read|lo_import|dblink)\b", re.I)
+AMOUNT_COL_RE = re.compile(r"(amount|_cost$|^cost$|_cost_|bill_value|allocation$|expenditure$)", re.I)
 SQL_KEYWORDS_AFTER_TABLE = {"where", "on", "left", "right", "inner", "join", "group", "order",
                             "limit", "full", "cross", "union", "having"}
 
@@ -40,6 +41,8 @@ class Template:
     chart: dict | None = None      # {type: hbar|line|segments, label/x, value, parts, unit}
     featured: bool = False         # shown in the module's "Visual analytics" section
     forecast: dict | None = None   # {value, integer, series, advice{decline,rise,stable,seasonal}}
+    hidden: bool = False           # used by a page (e.g. Work Trace) — not listed or routed in chat
+    group: str | None = None       # Work Trace section key
 
 
 @dataclass
@@ -61,8 +64,8 @@ class DomainPack:
     def module(self, mid: str) -> dict | None:
         return next((m for m in self.modules if m["id"] == mid), None)
 
-    def templates_for(self, module_id: str) -> list:
-        return [t for t in self.templates.values() if t.module == module_id]
+    def templates_for(self, module_id: str, include_hidden: bool = False) -> list:
+        return [t for t in self.templates.values() if t.module == module_id and (include_hidden or not t.hidden)]
 
 
 def _load_yaml(p: Path) -> Any:
@@ -118,6 +121,16 @@ def validate_chart(t: Template) -> list[str]:
             errs.append(f"chart {'label' if kind == 'hbar' else 'x'} '{key}' not an output column")
         if c.get("value") not in cols:
             errs.append(f"chart value '{c.get('value')}' not an output column")
+        return errs
+    if kind == "columns":       # grouped vertical bars, 2–3 series sharing one unit (e.g. budget vs spend)
+        if t.shape != "table":
+            return ["columns chart needs a table template"]
+        cols = output_columns(t.sql)
+        errs = [] if c.get("x") in cols else [f"chart x '{c.get('x')}' not an output column"]
+        series = c.get("series") or []
+        if not 2 <= len(series) <= 3:
+            errs.append("columns chart needs 2–3 series")
+        errs += [f"chart series '{s}' not an output column" for s in series if s not in cols]
         return errs
     return [f"unknown chart type {kind}"]
 
@@ -222,6 +235,41 @@ def load_domain(domain_dir: str | Path) -> DomainPack:
             for e in validate_template(t, schema_map, snapshot) + validate_chart(t) + validate_forecast(t):
                 problems.append(f"{t.id}: {e}")
             templates[t.id] = t
+
+    # amount columns carry the domain's unit in their label (e.g. "(₹ lakh)")
+    unit = domain.get("amount_unit_label")
+    if unit:
+        for t in templates.values():
+            for col in dict.fromkeys(output_columns(t.sql) + list(t.labels)):
+                if AMOUNT_COL_RE.search(col) and not col.endswith(("_pct", "_days", "_id")):
+                    lab = t.labels.get(col) or col.replace("_", " ").capitalize()
+                    if unit not in lab and "lakh" not in lab.lower():
+                        t.labels[col] = f"{lab} ({unit})"
+
+    for i, h in enumerate(domain.get("headline") or []):
+        if h.get("kind") == "pending_total":
+            continue
+        tpl = templates.get(h.get("template"))
+        if not tpl or h.get("field") not in tpl.labels:
+            problems.append(f"headline[{i}]: unknown template/field {h.get('template')}.{h.get('field')}")
+    for mod, items in (domain.get("badges") or {}).items():
+        if mod not in module_ids:
+            problems.append(f"badges: unknown module {mod}")
+        for b in items:
+            tpl = templates.get(b.get("template"))
+            if not tpl or tpl.module != mod:
+                problems.append(f"badges.{mod}: template {b.get('template')} missing or in another module")
+                continue
+            fields = b.get("fields") or ((tpl.chart or {}).get("parts") or [])[:-1]
+            if not fields or any(f not in tpl.labels for f in fields):
+                problems.append(f"badges.{mod}: {tpl.id} needs fields or a stage bar")
+    tr = domain.get("trace") or {}
+    for key in ("overview", "search", "sections"):
+        for tid in tr.get(key, []):
+            if tid not in templates:
+                problems.append(f"trace.{key}: unknown template {tid}")
+            elif "project" not in templates[tid].filters:
+                problems.append(f"trace.{key}: {tid} needs a 'project' filter")
 
     for rid, r in roles.items():
         mods = r.get("modules")

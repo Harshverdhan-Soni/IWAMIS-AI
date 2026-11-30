@@ -31,13 +31,13 @@ function exportsFor(r) {
            png: spec ? () => downloadPNG(spec, name, r.scope || '', meta) : null, svg: spec ? () => downloadSVG(spec, name, r.scope || '', meta) : null }
 }
 
-function BotMsg({ r, ask }) {
+function BotMsg({ r, ask, onTrace }) {
   const ex = exportsFor(r)
   return (
     <div className="wai-msg bot">
       {r.answer}
       {r.shape === 'table' && r.rows?.length > 0 && r.chart && <div style={{ marginTop: 8 }}><ChartFor chart={r.chart} rows={r.rows} labels={r.labels} compactRows /></div>}
-      {r.shape === 'table' && r.rows?.length > 0 && <DataTable rows={r.rows} labels={r.labels} compact prefer={r.chart?.value} />}
+      {r.shape === 'table' && r.rows?.length > 0 && <DataTable rows={r.rows} labels={r.labels} compact prefer={r.chart?.value} onTrace={onTrace} />}
       {r.shape === 'scalar' && r.chart?.type === 'segments' && <div style={{ marginTop: 8 }}><ChartFor chart={r.chart} rows={r.rows} labels={r.labels} compactRows /></div>}
       {r.shape === 'forecast' && r.forecast?.ok && <div style={{ marginTop: 8 }}><ForecastChart f={r.forecast} height={170} historyMonths={12} /></div>}
       {r.shape === 'digest' && r.parts?.map((p) => (
@@ -47,6 +47,11 @@ function BotMsg({ r, ask }) {
             : Object.entries(p.rows?.[0] || {}).map(([k, v]) => <div className="kv" key={k}><span>{p.labels?.[k] || k}</span><b>{fmt(v)}</b></div>)}
         </div>
       ))}
+      {r.shape === 'trace' && r.trace && onTrace && <div style={{ marginTop: 8 }}>
+        <button className="wai-chip on" type="button" onClick={() => onTrace(r.trace.project_id)}><i className="fas fa-route" /> Open Work Trace · {r.trace.project_id}</button></div>}
+      {r.shape === 'trace_pick' && r.works?.length > 0 && <div className="wai-picks">{r.works.map((w) => (
+        <button key={w.project_id} type="button" className="trace-hit" onClick={() => onTrace?.(w.project_id)}>
+          <b>{w.title}</b><span>Work {w.project_id} · {w.division}</span></button>))}</div>}
       <div><Badge v={r.verification} /></div>
       {r.suggestions?.length > 0 && <div className="btns" style={{ marginTop: 8 }}>{r.suggestions.map((s) => <button key={s.id} className="wai-chip" onClick={() => ask(s.title)}>{s.title}</button>)}</div>}
       {r.template && <div className="meta">Analysis: {r.title}{r.scope ? ` · ${r.scope}` : ''}</div>}
@@ -55,7 +60,7 @@ function BotMsg({ r, ask }) {
   )
 }
 
-export default function Copilot({ open, onClose, module, moduleName, moduleSummary, suggestions = [], name = 'IWAMS Sahayak', user }) {
+export default function Copilot({ open, onClose, module, moduleName, moduleSummary, suggestions = [], name = 'IWAMS Sahayak', user, onTrace }) {
   const [msgs, setMsgs] = useState([])
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
@@ -83,7 +88,7 @@ export default function Copilot({ open, onClose, module, moduleName, moduleSumma
         <div className="wai-msg bot"><b>Namaskar</b>{'\n'}{moduleName
           ? <>You are in <b>{moduleName}</b>. Ask me about {moduleSummary ? moduleSummary.replace(/\.$/, '').toLowerCase() : 'this module'} — or try a suggestion below.</>
           : <>Ask me about any of your modules — works, proposals, tenders, bills, quality, safety or citizen services.</>} Every figure I give is computed from the data, never guessed.</div>
-        {msgs.map((m, i) => m.me ? <div key={i} className="wai-msg me">{m.text}</div> : <BotMsg key={i} r={m.r} ask={ask} />)}
+        {msgs.map((m, i) => m.me ? <div key={i} className="wai-msg me">{m.text}</div> : <BotMsg key={i} r={m.r} ask={ask} onTrace={onTrace} />)}
         {busy && <div className="wai-msg bot"><span className="typing"><span /><span /><span /></span></div>}
       </div>
       {suggestions.length > 0 && <div className="wai-quick">

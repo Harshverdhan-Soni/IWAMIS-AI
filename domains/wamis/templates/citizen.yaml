@@ -11,6 +11,7 @@ templates:
     filters:
       division: "r.division_id = :division"
       district: "g.district = :district"
+      fy: "g.complaint_date >= make_date(left(:fy, 4)::int, 4, 1) AND g.complaint_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
     sql: |
       SELECT count(*) AS grievances,
              count(*) FILTER (WHERE g.last_readdressed_date IS NOT NULL) AS acted_upon,
@@ -34,6 +35,8 @@ templates:
     scope: {level: division, column: r.division_id}
     filters:
       division: "r.division_id = :division"
+      fy: "g.complaint_date >= make_date(left(:fy, 4)::int, 4, 1) AND g.complaint_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      district: "g.district = :district"
     sql: |
       SELECT coalesce(tc.type_of_complaint_name,'(unspecified)') AS complaint_type, count(*) AS grievances
       FROM jkpwd.complaint g
@@ -55,6 +58,8 @@ templates:
     scope: {level: division, column: r.division_id}
     filters:
       division: "r.division_id = :division"
+      fy: "g.complaint_date >= make_date(left(:fy, 4)::int, 4, 1) AND g.complaint_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      district: "g.district = :district"
     sql: |
       SELECT to_char(date_trunc('month', g.complaint_date), 'YYYY-MM') AS month, count(*) AS grievances
       FROM jkpwd.complaint g

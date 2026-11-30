@@ -9,6 +9,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "h.evaluation_date >= make_date(left(:fy, 4)::int, 4, 1) AND h.evaluation_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT count(*) AS maintenance_records,
              count(*) FILTER (WHERE h.infrastructure_road_id IS NOT NULL)     AS roads_maintained,
@@ -24,8 +27,8 @@ templates:
       roads_maintained: Roads
       bridges_maintained: Bridges
       buildings_maintained: Buildings
-      maintenance_expenditure: Maintenance expenditure (unit TBC)
-    answer: "{maintenance_records} maintenance records cover {roads_maintained} roads, {bridges_maintained} bridges and {buildings_maintained} buildings, with expenditure of {maintenance_expenditure}."
+      maintenance_expenditure: Maintenance expenditure (₹ lakh)
+    answer: "{maintenance_records} maintenance records cover {roads_maintained} roads, {bridges_maintained} bridges and {buildings_maintained} buildings, with expenditure of ₹ {maintenance_expenditure} lakh."
 
   - id: maintenance.evaluation_pipeline
     title: Maintenance evaluation stage (JE inspection → AEE verification → EE approval)
@@ -35,6 +38,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "h.evaluation_date >= make_date(left(:fy, 4)::int, 4, 1) AND h.evaluation_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT count(*) FILTER (WHERE h.je_inspected_date IS NULL)                                   AS awaiting_je_inspection,
              count(*) FILTER (WHERE h.je_inspected_date IS NOT NULL AND h.aa_verified_date IS NULL) AS awaiting_aee_verification,
@@ -60,6 +66,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "h.evaluation_date >= make_date(left(:fy, 4)::int, 4, 1) AND h.evaluation_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT count(*) AS evaluations,
              round(avg(pe.je_marks)::numeric, 1)  AS avg_je_marks,
@@ -84,6 +93,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "h.evaluation_date >= make_date(left(:fy, 4)::int, 4, 1) AND h.evaluation_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT to_char(date_trunc('month', h.evaluation_date), 'YYYY-MM') AS month, count(*) AS evaluations
       FROM jkpwd.maintenance_history h
@@ -112,6 +124,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "h.evaluation_date >= make_date(left(:fy, 4)::int, 4, 1) AND h.evaluation_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT p.project_id, p.project_title, d.division_name,
              round(coalesce(sum(h.maintenance_expenditure),0)::numeric,2) AS maintenance_expenditure,
@@ -127,3 +142,27 @@ templates:
     default_limit: 15
     chart: {type: hbar, label: project_title, value: maintenance_expenditure}
     featured: true
+
+  - id: maintenance.trace_maintenance
+    title: Maintenance evaluations
+    hidden: true
+    group: maintenance
+    scope: {level: division, column: p.division}
+    filters:
+      project: "p.project_id = :project"
+    sql: |
+      SELECT h.evaluation_date, h.maintenance_status, round(coalesce(h.maintenance_cost,0)::numeric,2) AS maintenance_cost,
+             round(coalesce(h.maintenance_expenditure,0)::numeric,2) AS maintenance_expenditure, h.routine_inspections
+      FROM jkpwd.maintenance_history h
+      JOIN jkpwd.project p ON p.project_id = h.project_id
+      WHERE true {{scope}} {{filters}}
+      ORDER BY h.evaluation_date DESC NULLS LAST
+      LIMIT :limit
+    shape: table
+    default_limit: 20
+    labels:
+      evaluation_date: Evaluated on
+      maintenance_status: Status
+      maintenance_cost: Maintenance cost (₹ lakh)
+      maintenance_expenditure: Expenditure (₹ lakh)
+      routine_inspections: Routine inspections

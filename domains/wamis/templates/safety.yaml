@@ -9,6 +9,8 @@ templates:
     scope: {level: division, column: r.division_id}
     filters:
       division: "r.division_id = :division"
+      fy: "a.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND a.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      district: "r.district_id = :district"
     sql: |
       SELECT count(DISTINCT a.rsa_id)                AS audits,
              count(DISTINCT a.infrastructure_road_id) AS roads_audited,
@@ -58,6 +60,8 @@ templates:
     scope: {level: division, column: r.division_id}
     filters:
       division: "r.division_id = :division"
+      fy: "a.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND a.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      district: "r.district_id = :district"
     sql: |
       SELECT coalesce(g.grade,'(ungraded)') AS rsa_grade, count(*) AS audits
       FROM jkpwd.road_safety_audit a
@@ -81,6 +85,7 @@ templates:
     filters:
       division: "r.division_id = :division"
       district: "x.district = :district"
+      fy: "x.accident_date >= make_date(left(:fy, 4)::int, 4, 1) AND x.accident_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
     sql: |
       SELECT count(*) AS accidents,
              coalesce(sum(x.person_killed),0)              AS persons_killed,
@@ -104,6 +109,8 @@ templates:
     scope: {level: division, column: r.division_id}
     filters:
       division: "r.division_id = :division"
+      fy: "x.accident_date >= make_date(left(:fy, 4)::int, 4, 1) AND x.accident_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      district: "r.district_id = :district"
     sql: |
       SELECT r.road_name, count(*) AS accidents, coalesce(sum(x.person_killed),0) AS persons_killed
       FROM jkpwd.road_accident x
@@ -124,6 +131,8 @@ templates:
     scope: {level: division, column: r.division_id}
     filters:
       division: "r.division_id = :division"
+      fy: "x.accident_date >= make_date(left(:fy, 4)::int, 4, 1) AND x.accident_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      district: "r.district_id = :district"
     sql: |
       SELECT to_char(date_trunc('month', x.accident_date), 'YYYY-MM') AS month,
              count(*) AS accidents, coalesce(sum(x.person_killed),0) AS persons_killed

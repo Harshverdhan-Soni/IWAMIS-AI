@@ -11,6 +11,8 @@ templates:
       district: "p.district = :district"
       division: "p.division = :division"
       scheme: "p.scheme = :scheme"
+      fy: "p.created_on >= make_date(left(:fy, 4)::int, 4, 1) AND p.created_on < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
     sql: |
       SELECT count(*)                                                          AS proposals,
              count(*) FILTER (WHERE p.aa_approval_date IS NOT NULL)            AS aa_approved,
@@ -26,8 +28,8 @@ templates:
       aa_approved: AA approved
       ts_approved: TS approved
       aa_awaiting_ts: AA approved, awaiting TS
-      aa_sanctioned_amount: Sanctioned amount at AA (unit TBC)
-    answer: "There are {proposals} proposals: {aa_approved} have Administrative Approval and {ts_approved} have Technical Sanction; {aa_awaiting_ts} are AA-approved but awaiting TS. Total amount sanctioned at AA is {aa_sanctioned_amount}."
+      aa_sanctioned_amount: Sanctioned amount at AA (₹ lakh)
+    answer: "There are {proposals} proposals: {aa_approved} have Administrative Approval and {ts_approved} have Technical Sanction; {aa_awaiting_ts} are AA-approved but awaiting TS. Total amount sanctioned at AA is ₹ {aa_sanctioned_amount} lakh."
 
   - id: proposal.awaiting_ts_list
     title: AA-approved works awaiting Technical Sanction
@@ -37,6 +39,8 @@ templates:
     filters:
       division: "p.division = :division"
       district: "p.district = :district"
+      fy: "p.created_on >= make_date(left(:fy, 4)::int, 4, 1) AND p.created_on < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
     sql: |
       SELECT p.project_id, p.project_title, d.division_name,
              p.aa_approval_date::date AS aa_date,
@@ -59,6 +63,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "p.created_on >= make_date(left(:fy, 4)::int, 4, 1) AND p.created_on < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT coalesce(s.scheme_name,'(no scheme)') AS scheme_name,
              count(*) AS works,
@@ -84,6 +91,8 @@ templates:
     filters:
       division: "p.division = :division"
       district: "p.district = :district"
+      fy: "p.created_on >= make_date(left(:fy, 4)::int, 4, 1) AND p.created_on < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
     sql: |
       SELECT count(*) FILTER (WHERE p.aa_approval_date IS NULL)                              AS awaiting_aa,
              count(*) FILTER (WHERE p.aa_approval_date IS NOT NULL AND p.ts_approval_date IS NULL) AS awaiting_ts,
@@ -107,6 +116,8 @@ templates:
     filters:
       division: "p.division = :division"
       district: "p.district = :district"
+      fy: "p.aa_approval_date >= make_date(left(:fy, 4)::int, 4, 1) AND p.aa_approval_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
     sql: |
       SELECT to_char(date_trunc('month', p.aa_approval_date), 'YYYY-MM') AS month,
              count(*) AS aa_approvals,

@@ -70,3 +70,40 @@ home_suggestions:
   - {label: Delayed works, q: "Which works are delayed?"}
   - {label: Delay risk, q: "Which works are at risk of delay?"}
   - {label: Forecast billing, q: "Forecast RA bill value for the next 6 months"}
+
+# Units shown with amounts (IWAMS screens show amounts "in Lakhs"). Applied to
+# every amount-like column label that does not already state a unit.
+amount_unit_label: "₹ lakh"
+
+# Home headline strip (cross-module). Each tile runs its template only when
+# the user's role can open that module; `pending_total` sums the badges below.
+headline:
+  - {label: Road length (km), template: infrastructure.kpi_assets, field: total_road_length, module: infrastructure, icon: fas fa-road}
+  - {label: Bridges, template: infrastructure.kpi_assets, field: bridges, module: infrastructure, icon: fas fa-archway}
+  - {label: Buildings, template: infrastructure.kpi_assets, field: buildings, module: infrastructure, icon: fas fa-building}
+  - {label: Works in progress, template: execution.kpi_overview, field: works_in_progress, module: execution, icon: fas fa-person-digging}
+  - {label: Works delayed, template: execution.kpi_overview, field: works_delayed, module: execution, icon: fas fa-hourglass-end, tone: alert}
+  - {label: Pending approvals, kind: pending_total, icon: fas fa-inbox, tone: alert}
+  - {label: Quality inspections, template: quality.kpi_inspections, field: inspections, module: quality, icon: fas fa-clipboard-check}
+  - {label: Road safety audits, template: safety.kpi_audits, field: audits, module: safety, icon: fas fa-helmet-safety}
+
+# Sidebar badges: items waiting for action per module. `fields` omitted =
+# every stage of the template's stage bar except the last (= done).
+badges:
+  proposal: [{template: proposal.approval_stage}]
+  execution: [{template: execution.eot_pipeline}]
+  billing: [{template: billing.ra_bill_pipeline}, {template: billing.bill_box_pipeline}]
+  maintenance: [{template: maintenance.evaluation_pipeline}]
+  safety: [{template: safety.atr_pipeline}]
+  snow: [{template: snow.plan_status}]
+  citizen: [{template: citizen.road_cutting_pipeline}, {template: citizen.valuation_pipeline}]
+  contractor: [{template: contractor.kpi_register, fields: [expiring_90_days], hint: enlistments expiring in 90 days}]
+  hr: [{template: hr.apr_status}]
+
+# Work Trace: the first overview/search template the user's role can open is
+# used; every section runs only if the user can open that section's module.
+trace:
+  overview: [execution.trace_overview, billing.trace_overview]
+  search: [execution.trace_search, billing.trace_search]
+  sections: [tendering.trace_tenders, execution.trace_eot, execution.trace_site_inspections,
+             quality.trace_inspections, billing.trace_bills, maintenance.trace_maintenance]

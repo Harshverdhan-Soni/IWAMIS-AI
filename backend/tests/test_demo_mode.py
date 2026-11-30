@@ -18,7 +18,10 @@ EE = Principal("e", "ee", "divisions", (12,))
 
 def test_every_template_generates_rows():
     for t in pack.templates.values():
-        rows = demo.rows_for(t, STATE, {})
+        # Work Trace sections need a work id (1050 = a started, completed sample work)
+        rows = demo.rows_for(t, STATE, {"project": 1050} if t.group else {})
+        if t.group and not rows:      # a work may legitimately have no EOT / maintenance records
+            continue
         assert rows, t.id
         expected = list(t.labels) if t.shape == "scalar" else output_columns(t.sql)
         assert list(rows[0].keys()) == expected, t.id

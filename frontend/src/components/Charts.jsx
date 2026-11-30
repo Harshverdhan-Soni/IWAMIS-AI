@@ -18,6 +18,15 @@ export const compact = (v) => {
   if (a >= 1e4) return `${(v / 1e3).toFixed(0)}k`
   return fmt(v)
 }
+// Amounts are stored in ₹ lakh: show "354 L" below 1 crore and "12.4 Cr" above (100 lakh = 1 crore)
+export const isLakh = (label) => /lakh/i.test(String(label || ''))
+export const compactFor = (v, label) => {
+  if (typeof v !== 'number' || !isLakh(label)) return compact(v)
+  const a = Math.abs(v)
+  if (a === 0) return '0'
+  if (a >= 100) return `${(v / 100).toLocaleString('en-IN', { maximumFractionDigits: a >= 100000 ? 0 : 1 })} Cr`
+  return `${v.toLocaleString('en-IN', { maximumFractionDigits: 1 })} L`
+}
 const monthLabel = (s) => {
   const [y, m] = String(s).split('-'); const d = new Date(+y, +m - 1, 1)
   return isNaN(d) ? s : d.toLocaleString('en-IN', { month: 'short' }) + ' ' + String(y).slice(2)
@@ -47,7 +56,7 @@ export function HBarChart({ rows, label, value, unit = '', labels = {}, max = 10
           <div className="hbar-row" key={i} onMouseMove={(e) => move(e, r)}>
             <div className="hbar-label" title={String(r[label] ?? '')}>{String(r[label] ?? '—')}</div>
             <div className="hbar-track"><div className="hbar-fill" style={{ width: `${Math.max(1.5, (Math.abs(r[value] || 0) / top) * 100)}%`, background: NAVY }} /></div>
-            <div className="hbar-val">{compact(r[value])}{unit}</div>
+            <div className="hbar-val">{compactFor(r[value], labels[value])}{unit}</div>
           </div>
         ))}
       </div>
@@ -90,7 +99,7 @@ export function LineChart({ rows, x, value, labels = {}, height = 220 }) {
         {ticks.map((t, i) => (
           <g key={i}>
             <line x1={pad.l} x2={w - pad.r} y1={Y(t)} y2={Y(t)} stroke="#e6eaf0" strokeWidth="1" />
-            <text x={pad.l - 8} y={Y(t) + 4} textAnchor="end" className="ch-axis">{compact(Math.round(t))}</text>
+            <text x={pad.l - 8} y={Y(t) + 4} textAnchor="end" className="ch-axis">{compactFor(Math.round(t), labels[value])}</text>
           </g>
         ))}
         {pts.map((p, i) => ((i % step === 0 && last - i >= step * 0.6) || i === last) &&
@@ -135,17 +144,67 @@ export function SegmentedBar({ values = {}, parts = [], labels = {}, mini = fals
   )
 }
 
+// ── Grouped columns: 2–3 series with one unit (e.g. budget vs expenditure) ──
+export const SERIES = ['#0d2c5f', '#c8962a', '#3d8b7a']        // navy, gold, teal — fixed order, never cycled
+export function ColumnsChart({ rows, x, series = [], labels = {}, height = 240 }) {
+  const box = useRef(null)
+  const [w, setW] = useState(600)
+  const [hover, setHover] = useState(null)
+  useEffect(() => {
+    if (!box.current) return
+    const ro = new ResizeObserver(([e]) => setW(Math.max(280, e.contentRect.width)))
+    ro.observe(box.current); return () => ro.disconnect()
+  }, [])
+  if (!rows?.length) return <div className="empty">No data to chart.</div>
+  const pts = [...rows].sort((a, b) => String(a[x]).localeCompare(String(b[x])))
+  const pad = { l: 60, r: 16, t: 14, b: 28 }
+  const iw = w - pad.l - pad.r, ih = height - pad.t - pad.b
+  const vmax = Math.max(...pts.flatMap((p) => series.map((s) => p[s] || 0)), 1) * 1.1
+  const slot = iw / pts.length, gap = 2
+  const bw = Math.min(34, (slot * 0.7 - gap * (series.length - 1)) / series.length)
+  const gx = (i) => pad.l + i * slot + (slot - (bw * series.length + gap * (series.length - 1))) / 2
+  const Y = (v) => pad.t + ih - ((v || 0) / vmax) * ih
+  const ticks = [0, .25, .5, .75, 1].map((f) => vmax / 1.1 * f)
+  const lab0 = labels[series[0]]
+  return (
+    <div className="ch-box" ref={box} onMouseLeave={() => setHover(null)}>
+      <div className="col-legend">{series.map((s, k) => <span key={s}><i style={{ background: SERIES[k] }} />{labels[s] || human(s)}</span>)}</div>
+      <svg width={w} height={height} role="img" aria-label={series.map((s) => labels[s] || s).join(' vs ') + ' by ' + x}>
+        {ticks.map((t, i) => <g key={i}>
+          <line x1={pad.l} x2={w - pad.r} y1={Y(t)} y2={Y(t)} stroke="#e6eaf0" strokeWidth="1" />
+          <text x={pad.l - 8} y={Y(t) + 4} textAnchor="end" className="ch-axis">{compactFor(Math.round(t), lab0)}</text></g>)}
+        {pts.map((p, i) => <g key={i} onMouseMove={() => setHover(i)}>
+          <rect x={pad.l + i * slot} y={pad.t} width={slot} height={ih} fill={hover === i ? '#f2f5fa' : 'transparent'} />
+          {series.map((s, k) => {
+            const v = p[s] || 0, y = Y(v), h = Math.max(1, pad.t + ih - y), bx = gx(i) + k * (bw + gap)
+            return <path key={s} fill={SERIES[k]} d={`M${bx},${pad.t + ih}V${y + Math.min(4, h)}Q${bx},${y} ${bx + Math.min(4, bw / 2)},${y}H${bx + bw - Math.min(4, bw / 2)}Q${bx + bw},${y} ${bx + bw},${y + Math.min(4, h)}V${pad.t + ih}Z`} />
+          })}
+          <text x={pad.l + i * slot + slot / 2} y={height - 9} textAnchor="middle" className="ch-axis">{String(p[x])}</text>
+        </g>)}
+        <line x1={pad.l} x2={w - pad.r} y1={pad.t + ih} y2={pad.t + ih} stroke="#c9d2de" />
+      </svg>
+      {hover !== null && <div className="ch-tip" style={{ left: Math.min(pad.l + hover * slot + slot * .6, w - 220), top: 30 }}>
+        <b>{String(pts[hover][x])}</b>
+        {series.map((s) => <span key={s}>{labels[s] || human(s)}: {fmt(pts[hover][s])}</span>)}
+        {Object.keys(pts[hover]).filter((k) => k !== x && !series.includes(k)).map((k) => <span key={k}>{labels[k] || human(k)}: {fmt(pts[hover][k])}</span>)}
+      </div>}
+    </div>
+  )
+}
+
 // Pick the right chart for a template result
 export function ChartFor({ chart, rows, values, labels, compactRows }) {
   if (!chart) return null
   if (chart.type === 'segments') return <SegmentedBar values={values || rows?.[0]} parts={chart.parts} labels={labels} mini={compactRows} />
   if (chart.type === 'line') return <LineChart rows={rows} x={chart.x} value={chart.value} labels={labels} height={compactRows ? 160 : 220} />
+  if (chart.type === 'columns') return <ColumnsChart rows={rows} x={chart.x} series={chart.series} labels={labels} height={compactRows ? 180 : 240} />
   if (chart.type === 'hbar') return <HBarChart rows={rows} label={chart.label} value={chart.value} unit={chart.unit || ''} labels={labels} max={compactRows ? 6 : 10} compactRows={compactRows} />
   return null
 }
 
 // ── Forecast: actual (solid) + forecast (dashed) + 80% band ─────────
 export function ForecastChart({ f, height = 240, historyMonths = 18 }) {
+  const vl = f?.value_label
   const box = useRef(null)
   const [w, setW] = useState(600)
   const [hover, setHover] = useState(null)
@@ -182,7 +241,7 @@ export function ForecastChart({ f, height = 240, historyMonths = 18 }) {
       <svg width={w} height={height} role="img" aria-label="Actual and forecast">
         {ticks.map((t, i) => <g key={i}>
           <line x1={pad.l} x2={w - pad.r} y1={Y(t)} y2={Y(t)} stroke="#e6eaf0" strokeWidth="1" />
-          <text x={pad.l - 8} y={Y(t) + 4} textAnchor="end" className="ch-axis">{compact(Math.round(t))}</text></g>)}
+          <text x={pad.l - 8} y={Y(t) + 4} textAnchor="end" className="ch-axis">{compactFor(Math.round(t), vl)}</text></g>)}
         {all.map((p, i) => ((i % step === 0 && last - i >= step * 0.6) || i === last) &&
           <text key={i} x={X(i)} y={height - 8} textAnchor={i === last ? 'end' : i === 0 ? 'start' : 'middle'} className="ch-axis">{monthLabel(p.month)}</text>)}
         <rect x={X(h0)} y={pad.t} width={X(last) - X(h0)} height={ih} fill="#faf3e2" opacity="0.6" />

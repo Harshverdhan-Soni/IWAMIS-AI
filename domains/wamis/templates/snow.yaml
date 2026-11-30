@@ -24,9 +24,9 @@ templates:
     labels:
       clearance_plans: Clearance plans assigned
       clearance_reports: Clearance reports
-      length_cleared_km: Length cleared (unit TBC)
+      length_cleared_km: Length cleared (km)
       avg_response_hours: Avg. response time (hours, report → clearance)
-    answer: "{clearance_plans} clearance plans were assigned and {clearance_reports} clearances reported, covering a length of {length_cleared_km}; average response time from report to clearance was {avg_response_hours} hours."
+    answer: "{clearance_plans} clearance plans were assigned and {clearance_reports} clearances reported, covering a length of {length_cleared_km} km; average response time from report to clearance was {avg_response_hours} hours."
 
   - id: snow.plan_status
     title: Clearance plans — cleared vs pending
@@ -56,6 +56,8 @@ templates:
     scope: {level: division, column: r.division_id}
     filters:
       division: "r.division_id = :division"
+      fy: "c.clearance_date >= make_date(left(:fy, 4)::int, 4, 1) AND c.clearance_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      district: "r.district_id = :district"
     sql: |
       SELECT r.road_name, count(*) AS clearances,
              round(coalesce(sum(c.length_of_clearance),0)::numeric, 2) AS length_cleared_km
@@ -77,6 +79,8 @@ templates:
     scope: {level: division, column: r.division_id}
     filters:
       division: "r.division_id = :division"
+      fy: "c.clearance_date >= make_date(left(:fy, 4)::int, 4, 1) AND c.clearance_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      district: "r.district_id = :district"
     sql: |
       SELECT to_char(date_trunc('month', c.clearance_date), 'YYYY-MM') AS month,
              count(*) AS clearances,

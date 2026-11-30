@@ -161,12 +161,34 @@ function svgForecast(f, title, sub) {
 <path d="${fp}" fill="none" stroke="${NAVY}" stroke-width="2.2" stroke-dasharray="6 5"/>${lg}`)
 }
 
-// spec: {kind:'hbar'|'segments'|'line'|'forecast', ...data}
+function svgColumns({ rows, x, series, labels }, title, sub) {
+  labels = labels || {}
+  const pts = [...(rows || [])].sort((a, b) => String(a[x]).localeCompare(String(b[x])))
+  const w = 900, h = 380, pad = { l: 72, r: 24, t: 92, b: 44 }, iw = w - pad.l - pad.r, ih = h - pad.t - pad.b
+  const vmax = Math.max(...pts.flatMap((p) => series.map((s) => p[s] || 0)), 1) * 1.1
+  const Y = (v) => pad.t + ih - ((v || 0) / vmax) * ih
+  const slot = iw / Math.max(1, pts.length), bw = Math.min(40, (slot * .7 - 2) / series.length)
+  const COLS = ['#0d2c5f', '#c8962a', '#3d8b7a']
+  const lab0 = labels[series[0]]
+  const fmtAx = (v) => /lakh/i.test(lab0 || '') ? (v >= 100 ? `${Math.round(v / 100).toLocaleString('en-IN')} Cr` : `${Math.round(v)} L`) : compact(Math.round(v))
+  const grid = [0, .25, .5, .75, 1].map((f) => { const v = vmax / 1.1 * f
+    return `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${LINE}"/><text x="${pad.l - 8}" y="${Y(v) + 4}" font-size="11" fill="${MUTED}" text-anchor="end">${esc(fmtAx(v))}</text>` }).join('')
+  const bars = pts.map((p, i) => {
+    const x0 = pad.l + i * slot + (slot - (bw * series.length + 2 * (series.length - 1))) / 2
+    return series.map((s, k) => `<rect x="${x0 + k * (bw + 2)}" y="${Y(p[s])}" width="${bw}" height="${Math.max(1, pad.t + ih - Y(p[s]))}" rx="3" fill="${COLS[k]}"/>`).join('') +
+      `<text x="${pad.l + i * slot + slot / 2}" y="${h - pad.b + 18}" font-size="11" fill="${MUTED}" text-anchor="middle">${esc(String(p[x]))}</text>`
+  }).join('')
+  const lg = series.map((s, k) => `<rect x="${20 + k * 260}" y="66" width="10" height="10" rx="2" fill="${COLS[k]}"/><text x="${36 + k * 260}" y="75" font-size="12" fill="${INK}">${esc(labels[s] || human(s))}</text>`).join('')
+  return frame(title, sub, w, h, grid + bars + lg)
+}
+
+// spec: {kind:'hbar'|'segments'|'line'|'forecast'|'columns', ...data}
 export function chartSVG(spec, title, sub) {
   if (spec.kind === 'hbar') return svgHBar(spec, title, sub)
   if (spec.kind === 'segments') return svgSegments(spec, title, sub)
   if (spec.kind === 'line') return svgLine(spec, title, sub)
   if (spec.kind === 'forecast') return svgForecast(spec.f, title, sub)
+  if (spec.kind === 'columns') return svgColumns(spec, title, sub)
   return null
 }
 
@@ -193,6 +215,7 @@ export function specFor(chart, rows, values, labels) {
   if (!chart) return null
   if (chart.type === 'hbar') return { kind: 'hbar', rows, label: chart.label, value: chart.value, unit: chart.unit || '' }
   if (chart.type === 'line') return { kind: 'line', rows, x: chart.x, value: chart.value }
+  if (chart.type === 'columns') return { kind: 'columns', rows, x: chart.x, series: chart.series, labels }
   if (chart.type === 'segments') return { kind: 'segments', values: values || rows?.[0] || {}, parts: chart.parts, labels }
   return null
 }

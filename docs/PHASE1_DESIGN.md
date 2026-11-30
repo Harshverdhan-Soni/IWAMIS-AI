@@ -109,6 +109,7 @@ _PPT features:_ View/add tenders, BOQ, contractor mapping, award, terminate/fore
 | Tenders with bid opening in the next 30 days | table | — | `t.division` |
 | Contracts awarded (BOQ / agreement) | table | ranked bars | `t.division` |
 | Tenders floated per month | table | trend line ★ + 6-month forecast | `t.division` |
+| Tender and contract | table | — | `p.division` |
 
 ### 06 Project Execution
 
@@ -124,6 +125,10 @@ _PPT features:_ Physical work progress; apply/verify/approve EOT; work accomplis
 | EOT requests per month | table | trend line ★ + 6-month forecast | `p.division` |
 | Delay risk (works projected to miss their due date) | **KPI tiles** | — | `p.division` |
 | Works at risk of delay (projected slip at current pace) | table | ranked bars ★ | `p.division` |
+| Work Trace — overview | table | — | `p.division` |
+| Work Trace — find a work | table | — | `p.division` |
+| Extensions of time | table | — | `p.division` |
+| Site inspections and progress | table | — | `p.division` |
 
 ### 07 Quality Control
 
@@ -135,6 +140,7 @@ _PPT features:_ 2-tier quality check, quality grading, inspection reports
 | Overall quality grade distribution | table | ranked bars ★ | `p.division` |
 | Most recent quality inspections | table | — | `p.division` |
 | Quality inspections per month | table | trend line ★ + 6-month forecast | `p.division` |
+| Quality inspections | table | — | `p.division` |
 
 ### 08 Billing and Accounting
 
@@ -146,9 +152,13 @@ _PPT features:_ Initiate RA/final bill → verification → approval → process
 | Bills received and passed in accounts (bill box) | **KPI tiles** | — | `x.division_id` |
 | Works with the highest billed value | table | ranked bars | `p.division` |
 | Scheme allocations by financial year | table | — | department-wide |
+| Budget vs expenditure by financial year | table | — ★ | state-level roles only |
 | RA bills by stage (initiated → verified → approved) | **KPI tiles** | stage bar ★ | `p.division` |
 | Bill box processing stage (received → accepted → scrutinised → passed) | scalar | stage bar ★ | `x.division_id` |
 | RA bill value per month | table | trend line ★ + 6-month forecast | `p.division` |
+| Work Trace — overview | table | — | `p.division` |
+| Work Trace — find a work | table | — | `p.division` |
+| Running account bills | table | — | `p.division` |
 
 ### 09 Maintenance
 
@@ -161,6 +171,7 @@ _PPT features:_ Maintenance with condition-based prioritisation; JE → AEE → 
 | Maintenance performance evaluation marks | **KPI tiles** | — | `p.division` |
 | Maintenance evaluations per month | table | trend line ★ + 6-month forecast | `p.division` |
 | Works with the highest maintenance expenditure | table | ranked bars ★ | `p.division` |
+| Maintenance evaluations | table | — | `p.division` |
 
 ### 10 Safety Audit (Road, Bridge, Buildings)
 
@@ -230,8 +241,8 @@ Contractor-register aggregates and scheme allocations are department-wide; HR is
 | work | work, works, project, projects | A row in jkpwd.project — one proposed/sanctioned work. | confirmed |
 | aa | aa, administrative approval, admin approval, a/a | Administrative Approval — project.aa_approval_date is set. | confirmed |
 | ts | ts, technical sanction, tech sanction, t/s | Technical Sanction — project.ts_approval_date is set. | confirmed |
-| sanctioned_amount | sanctioned amount, approved amount, aa amount, sanctioned cost | project.approve_amount (amount approved at AA). Unit: TBC. | TBC |
-| ts_amount | ts amount, technically sanctioned amount | project.ts_approve_amount. Unit: TBC. | TBC |
+| sanctioned_amount | sanctioned amount, approved amount, aa amount, sanctioned cost | project.approve_amount (amount approved at AA). Unit: lakh. | TBC |
+| ts_amount | ts amount, technically sanctioned amount | project.ts_approve_amount. Unit: lakh. | TBC |
 | scheduled_completion | due date, scheduled completion, completion date, deadline | project.commence_date + project.scheduled_days. | TBC |
 | delayed | delayed, overdue, behind schedule, late | A work whose scheduled completion date has passed and whose physical progress (project.progress) is below 100%. Approved EOT is NOT yet added to the due date (TBC: decide whether delay should be measured after approved_days from project_extend_time_request). | TBC |
 | in_progress | ongoing, in progress, running, under execution | Works with project.progress greater than 0 and less than 100. | TBC |
@@ -239,8 +250,8 @@ Contractor-register aggregates and scheme allocations are department-wide; HR is
 | progress | progress, physical progress, percentage complete, completion percentage | project.progress (percent, 0–100). | TBC |
 | eot | eot, extension of time, time extension, extension | A row in jkpwd.project_extend_time_request. approved_days = days granted. | confirmed |
 | tender | tender, tenders, nit, bid | A row in jkpwd.tender. | confirmed |
-| estimated_cost | estimated cost, tender value, put to tender cost | tender.estimated_cost. Unit: TBC. | TBC |
-| allotted_cost | allotted cost, awarded cost, contract value, allotted amount | tender.alloted_cost (cost at award). Unit: TBC. | TBC |
+| estimated_cost | estimated cost, tender value, put to tender cost | tender.estimated_cost. Unit: lakh. | TBC |
+| allotted_cost | allotted cost, awarded cost, contract value, allotted amount | tender.alloted_cost (cost at award). Unit: lakh. | TBC |
 | contractor | contractor, contractors, firm, firms | A row in jkpwd.contractor (personal/bank fields are never exposed). | confirmed |
 | enlistment_validity | enlistment, registration validity, valid till, expiring | contractor.enlistment_valid — date the enlistment is valid until. | TBC |
 | blacklisted | blacklisted, blacklist, debarred, barred | contractor.blacklisted = true (or is_barred = true). | confirmed |
@@ -263,12 +274,16 @@ Contractor-register aggregates and scheme allocations are department-wide; HR is
 | safety_audit | safety audit, road safety audit, rsa, audit | jkpwd.road_safety_audit — audits of roads with issues raised and graded. | confirmed |
 | atr | atr, action taken report, action taken, compliance | jkpwd.road_safety_audit_atr — action-taken report against a safety-audit issue; reviewed when review_date is set. | confirmed |
 | accident | accident, accidents, crash, crashes | jkpwd.road_accident — recorded road accidents with persons killed / injured. | confirmed |
-| snow_clearance | snow, snow clearance, snow cleared, snowfall | jkpwd.snow_clearance_planning (assigned) and jkpwd.snow_clearance_tracking (cleared, length, times). Unit: TBC. | TBC |
+| snow_clearance | snow, snow clearance, snow cleared, snowfall | jkpwd.snow_clearance_planning (assigned) and jkpwd.snow_clearance_tracking (cleared, length, times). Unit: km. | TBC |
 | grievance | grievance, grievances, complaint, complaints | jkpwd.complaint — citizen grievances; acted upon when a redressal date is recorded. Citizen identity is never shown. | TBC |
 | road_cutting | road cutting, road cut, cutting permission, road cutting permission | jkpwd.road_cutting — applications to cut roads for utilities (inspection → verification → approval). | confirmed |
 | building_valuation | building valuation, valuation, valuation request, valuation report | jkpwd.building_valuation_application — citizen requests for building valuation (JE → AEE → EE). | confirmed |
 | pci | pci, pavement condition, road condition, condition index | infrastructure_road.pci_value (Pavement Condition Index). | TBC |
 | road_length | road length, length of road, km of road, network length | Sum of infrastructure_road.length_of_road. Unit: km. | confirmed |
+| work_trace | trace, work trace, trace work, track work | Work Trace — one page per work showing its journey across modules (proposal and approvals, tender and contract, extensions of time, site and quality inspections, RA bills, maintenance). Each section respects your role and division scope. | confirmed |
+| financial_year | financial year, fy, fiscal year | April–March year (e.g. 2025-26 = 1 Apr 2025 to 31 Mar 2026). Filter basis per analysis — proposals by proposal date, works by AA date, tenders by tender date, inspections/bills/evaluations/complaints/accidents/clearances by their own event date. | confirmed |
+| asset_type | asset type, road works, bridge works, building works | Road / Bridge / Building, taken from project.infra_road, infra_bridge and infra_building. | TBC |
+| budget_expenditure | budget, budget vs expenditure, budget utilisation, budget utilization | Budget = sum of finance_scheme_allocation.allocation_amount per financial year; expenditure = sum of finance_expenditure.expenditure_amount by financial year of expenditure_date. Unit: lakh. | TBC |
 
 ## 6. Open points (block go-live, not development)
 

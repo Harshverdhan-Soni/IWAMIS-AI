@@ -28,6 +28,8 @@ _PERCENT  = re.compile(r'(\d+(?:\.\d+)?)\s?%')
 _INDIAN   = re.compile(r'(?<![\d.,])(\d{1,2}(?:,\d{2})+,\d{3}(?:\.\d+)?)')  # 10,98,400 (lakh)
 _GROUPED  = re.compile(r'(?<![\d.,])(\d{1,3}(?:,\d{3})+(?:\.\d+)?)')        # 12,568 (western)
 _PLAINBIG = re.compile(r'(?<![\d.,])(\d{3,})(?![\d.,])')                    # 3+ digit plain run
+# IWAMIS: amounts are in lakh, so small decimals (e.g. "538.42 lakh") are facts too
+_DECIMAL  = re.compile(r'(?<![\d.,])(\d{1,3}(?:,\d{2,3})*\.\d+)(?![\d])')        # 538.42 / 1,234.5
 
 
 def _norm(tok: str) -> float:
@@ -51,6 +53,8 @@ def extract_numbers(text: str) -> set:
     for m in _INDIAN.finditer(text):
         vals.add(_norm(m.group(1)))
     for m in _GROUPED.finditer(text):
+        vals.add(_norm(m.group(1)))
+    for m in _DECIMAL.finditer(text):
         vals.add(_norm(m.group(1)))
     for m in _PLAINBIG.finditer(text):
         start = m.start(1)

@@ -117,7 +117,7 @@ def _value(col: str, r: random.Random, i: int, scale: float):
     if "length" in c:     # per-road 2–60 km; grouped totals 40–420 km
         return round(r.uniform(40, 420) * max(scale, .3), 2) if "total" in c else round(r.uniform(2, 60), 2)
     if any(k in c for k in ("amount", "cost", "value", "allocation")):
-        return round(r.uniform(18, 950) * 100000 * scale, 2)
+        return round(r.uniform(18, 950) * scale, 2)          # ₹ lakh
     return max(0, int(r.uniform(5, 400) * scale))
 
 
@@ -151,7 +151,7 @@ def _scalar(t: Template, r: random.Random, scale: float) -> dict:
             out[k] = round(r.uniform(58, 86), 1)
         elif any(x in kl for x in ("amount", "cost", "value", "expenditure")):
             # later amounts are a share of the first (allotted <= estimated, passed <= received)
-            prev_amt = round(base * r.uniform(9, 40) * 10000, 2) if prev_amt is None else round(prev_amt * r.uniform(.72, .97), 2)
+            prev_amt = round(base * r.uniform(9, 40) / 10, 2) if prev_amt is None else round(prev_amt * r.uniform(.72, .97), 2)   # ₹ lakh
             out[k] = prev_amt
         elif "length" in kl:
             out[k] = round(base * r.uniform(3, 9), 2)
@@ -189,6 +189,8 @@ def _split_parts(row: dict, r: random.Random) -> dict:
 
 
 def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
+    if t.group:
+        return trace_rows(t, p, params)
     key = (t.id, p.scope_level, tuple(sorted(p.scope_ids)), tuple(sorted((k, str(v)) for k, v in params.items())))
     r = _rng(*key)
     scale = _scale(p, params)
@@ -199,7 +201,11 @@ def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
     cols = output_columns(t.sql)
     limit = max(1, min(int(params.get("limit") or t.default_limit), 200))
     if cols and cols[0] == "month":                      # monthly trend series
-        return _monthly(t, cols, r, scale, limit)
+        rows = _monthly(t, cols, r, scale, limit if not params.get("fy") else 36)
+        if params.get("fy"):                             # FY filter → that April–March only
+            y = int(str(params["fy"])[:4])
+            rows = [x for x in rows if f"{y}-04" <= x["month"] <= f"{y + 1}-03"]
+        return rows
     group = next((c for c in cols if c in GROUP_KEYS), None) if cols and cols[0] in GROUP_KEYS else None
     n = min(limit, len(GROUP_KEYS[group])) if group else min(limit, r.randint(8, 14))
     rows = []
@@ -209,6 +215,14 @@ def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
         if group:
             row[group] = GROUP_KEYS[group][i]
         rows.append(row)
+    if group in ("grade", "rsa_grade"):                 # realistic shape: most inspections are satisfactory
+        w = {"Satisfactory": 1.0, "Satisfactory Improvement Required": .45, "Unsatisfactory": .12, "(ungraded)": .2,
+             "Safe": .9, "Needs minor improvement": 1.0, "Needs major improvement": .4, "Unsafe — urgent action": .12}
+        base = max(30, int(_rng(*key, "gw").uniform(250, 600) * scale))
+        for row in rows:
+            for c in cols:
+                if c != group and isinstance(row[c], int):
+                    row[c] = max(1, int(base * w.get(row[group], .3) * _rng(*key, row[group], c).uniform(.85, 1.15)))
     if {"sanctioned_posts", "engineers_posted", "vacant_posts"} <= set(cols):    # vacancy = sanctioned − posted
         for i, row in enumerate(rows):
             rr = _rng(*key, "vac", i)
@@ -224,6 +238,24 @@ def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
             slip = rr.randint(12, 260)
             row.update(scheduled_completion=due.isoformat(), projected_completion=(due + timedelta(days=slip)).isoformat(),
                        projected_slip_days=slip, progress_pct=round(rr.uniform(8, 70), 1))
+    if {"budget_allocation", "expenditure"} <= set(cols):        # budget vs spend per FY
+        rows = []
+        for i in range(min(limit, 6)):
+            y = 2025 - i
+            rr = _rng(*key, "fy", y)
+            bud = round(rr.uniform(1800, 2600) * (1 + .06 * (6 - i)) * scale, 2)
+            util = rr.uniform(.48, .62) if i == 0 else rr.uniform(.78, .97)      # current FY part-spent
+            rows.append({"financial_year": f"{y}-{str(y + 1)[-2:]}", "budget_allocation": bud,
+                         "expenditure": round(bud * util, 2), "utilisation_pct": round(util * 100, 1)})
+        return rows
+    if "project_id" in cols:                 # same work → same title/division everywhere (Work Trace links)
+        for row in rows:
+            w = work(row["project_id"])
+            for c in ("project_title", "division_name"):
+                if c in cols:
+                    row[c] = w[c]
+            # remember list-level facts so the work's trace agrees with the list it was opened from
+            _HINTS[row["project_id"]] = {k: row[k] for k in ("progress_pct",) if k in row}
     m = re.search(r"order by\s+(?:[a-z_]+\.)?([a-z_]+)(\s+desc)?", t.sql, re.I)
     if m and m.group(1) in cols:
         col, desc = m.group(1), bool(m.group(2))
@@ -250,7 +282,7 @@ def _monthly(t: Template, cols: list, r: random.Random, scale: float, limit: int
         for c in cols[1:]:
             cl = c.lower()
             if any(k in cl for k in ("amount", "cost", "value")):
-                row[c] = round(level * r.uniform(9, 14) * 100000, 2)
+                row[c] = round(level * r.uniform(9, 14), 2)          # ₹ lakh
             elif "days" in cl:
                 row[c] = int(level * r.uniform(8, 14))
             elif "killed" in cl:
@@ -269,3 +301,125 @@ def _monthly(t: Template, cols: list, r: random.Random, scale: float, limit: int
 def entity_values() -> dict:
     return {"division": DIVISIONS, "district": DISTRICTS, "scheme": SCHEMES,
             "contractor_class": CLASSES, "road_category": ROAD_CATS}
+
+
+# ── Work Trace (demo) ───────────────────────────────────────────────
+_HINTS: dict = {}
+
+
+def work(pid: int) -> dict:
+    """One coherent sample work per id (title, division, district, scheme, dates, amounts)."""
+    r = _rng("work", pid)
+    div = DIVISIONS[pid % len(DIVISIONS)]
+    region = {12: ("Jammu", ["Akhnoor–Pargwal", "Jammu–Purmandal"]), 14: ("Kathua", ["Kathua–Basohli"]),
+              15: ("Udhampur", ["Udhampur–Ramnagar", "Batote–Doda"]), 21: ("Srinagar", ["Bandipora–Gurez"]),
+              22: ("Anantnag", ["Anantnag–Bihara", "Pahalgam–Aru"]), 23: ("Baramulla", ["Sopore–Kupwara"]),
+              24: ("Rajouri", ["Rajouri–Thanamandi"]), 31: ("Jammu", ["Jammu–Purmandal"])}[div[0]]
+    kind = r.choices(["Road", "Bridge", "Building"], weights=[6, 2, 2])[0]
+    title = (f"Improvement & upgradation of {r.choice(region[1])} road" if kind == "Road" else
+             f"Construction of bridge over {r.choice(RIVERS)} at {r.choice(PLACES)}" if kind == "Bridge" else
+             f"Construction of {r.choice(BUILDINGS)}, {r.choice(PLACES)}")
+    proposed = date(2025, 12, 31) - timedelta(days=r.randint(240, 1300))
+    aa = proposed + timedelta(days=r.randint(20, 120))
+    ts = aa + timedelta(days=r.randint(15, 90))
+    commence = ts + timedelta(days=r.randint(45, 150))
+    sched = r.choice([180, 270, 365, 540, 730])
+    aa_amt = round(r.uniform(45, 1400), 2)
+    elapsed = (date(2025, 12, 31) - commence).days
+    progress = 0.0 if elapsed <= 0 else round(min(100.0, max(4.0, elapsed / sched * 100 * r.uniform(.55, 1.05))), 1)
+    h = _HINTS.get(pid, {})
+    if h.get("progress_pct") is not None:
+        progress = h["progress_pct"]
+    return {"project_id": pid, "project_title": title, "division_id": div[0], "division_name": div[1],
+            "district_name": region[0], "scheme_name": SCHEMES[pid % len(SCHEMES)][1],
+            "asset_type": kind, "proposed_on": proposed.isoformat(),
+            "aa_approval_date": aa.isoformat(), "aa_approval_no": f"AA/{aa.year}/{pid % 900 + 100}",
+            "aa_amount": aa_amt, "ts_approval_date": ts.isoformat(), "ts_approval_no": f"TS/{ts.year}/{pid % 700 + 50}",
+            "ts_amount": round(aa_amt * r.uniform(.9, 1.0), 2),
+            "commence_date": commence.isoformat() if elapsed > 0 else None, "scheduled_days": sched,
+            "scheduled_completion": (commence + timedelta(days=sched)).isoformat() if elapsed > 0 else None,
+            "progress_pct": progress,
+            "last_inspection_date": (date(2025, 12, 31) - timedelta(days=r.randint(3, 60))).isoformat() if elapsed > 0 else None,
+            "_commence": commence, "_elapsed": elapsed, "_r": r}
+
+
+def _visible(w: dict, p: Principal) -> bool:
+    return p.scope_level == "state" or w["division_id"] in p.scope_ids
+
+
+def trace_rows(t: Template, p: Principal, params: dict) -> list[dict]:
+    from engine.domain import output_columns as _oc
+    cols = _oc(t.sql)
+    if t.group == "search":
+        words = [str(params[k]).lower() for k in ("q1", "q2", "q3") if params.get(k)]
+        pid = params.get("project")
+        ids = [pid] if pid else list(range(1001, 1001 + 7 * 60, 7))
+        out = []
+        for i in ids:
+            w = work(int(i))
+            if _visible(w, p) and all(x in w["project_title"].lower() for x in words):
+                out.append({c: w.get(c) for c in cols})
+        return out[: int(params.get("limit") or t.default_limit)]
+    pid = params.get("project")
+    if not pid:
+        return []
+    w = work(int(pid))
+    if not _visible(w, p):
+        return []
+    if t.group == "overview":
+        return [{c: w.get(c) for c in cols}]
+    r = _rng("trace", pid, t.group)
+    start, el = w["_commence"], w["_elapsed"]
+    if el <= 0:                           # not started: only the approvals exist
+        return []
+    days = lambda a, b: (start + timedelta(days=r.randint(a, max(a, b)))).isoformat()
+    if t.group == "tender":
+        est = round(w["ts_amount"] * r.uniform(.92, 1.0), 2)
+        tdate = start - timedelta(days=r.randint(60, 110))
+        return [{"tender_id": 5000 + int(pid), "tender_title": "NIT: " + w["project_title"], "tender_date": tdate.isoformat(),
+                 "bid_opening_date": (tdate + timedelta(days=21)).isoformat(), "estimated_cost": est,
+                 "allotted_cost": round(est * r.uniform(.82, .98), 2), "agreement_number": f"AGR/{start.year}/{int(pid) % 450:03d}",
+                 "agreement_date": (start - timedelta(days=r.randint(7, 25))).isoformat(),
+                 "contract_valid_till": (start + timedelta(days=w["scheduled_days"] + 365)).isoformat()}]
+    if t.group == "eot":
+        if el < w["scheduled_days"] * .7 or w["progress_pct"] >= 100 and r.random() < .5:
+            return []
+        n = r.randint(1, 2)
+        out = []
+        for k in range(n):
+            ver = r.randint(30, 120)
+            req = start + timedelta(days=r.randint(int(w["scheduled_days"] * .7), max(int(w["scheduled_days"] * .7), el - 40)))
+            out.append({"request_date": req.isoformat(), "verified_days": ver,
+                        "approved_days": int(ver * r.uniform(.6, 1.0)), "approved_date": (req + timedelta(days=r.randint(12, 40))).isoformat(),
+                        "request_reason": r.choice(["Snowfall / weather closure", "Land acquisition delay",
+                                                    "Utility shifting", "Design change approved by SE"])})
+        return sorted(out, key=lambda x: x["request_date"], reverse=True)
+    if t.group == "site":
+        n = max(1, min(8, el // 75))
+        pts = sorted(r.sample(range(15, max(16, el)), min(n, max(1, el - 15))), reverse=True)
+        return [{"inspection_date": (start + timedelta(days=d)).isoformat(), "routine_inspection_type": r.choice(["Routine", "Surprise", "Stage completion"]),
+                 "overall_grade_type": r.choices(GRADES, weights=[6, 3, 1])[0],
+                 "overall_progress": round(min(w["progress_pct"], w["progress_pct"] * d / max(el, 1) * r.uniform(.9, 1.1)), 1)} for d in pts]
+    if t.group == "quality":
+        n = max(1, min(5, el // 140))
+        pts = sorted(r.sample(range(30, max(31, el)), min(n, max(1, el - 30))), reverse=True)
+        return [{"inspection_date": (start + timedelta(days=d)).isoformat(), "monitor_designation": r.choice(MONITORS),
+                 "grade": r.choices(GRADES, weights=[6, 3, 1])[0], "joint_visit": r.random() < .3} for d in pts]
+    if t.group == "bills":
+        n = int(w["progress_pct"] // 18)
+        total = w["ts_amount"] * w["progress_pct"] / 100 * r.uniform(.85, .95)
+        out = []
+        for k in range(n):
+            d = int(el * (k + 1) / (n + 1))
+            stage = "Approved" if k < n - 1 else r.choice(["Initiated", "Verified", "Approved"])
+            out.append({"bill_date": (start + timedelta(days=d)).isoformat(), "bill_type": "Running" if k < n - 1 or w["progress_pct"] < 100 else "Final",
+                        "bill_value": round(total / max(n, 1) * r.uniform(.8, 1.2), 2), "stage": stage})
+        return list(reversed(out))
+    if t.group == "maintenance":
+        if w["progress_pct"] < 100:
+            return []
+        return [{"evaluation_date": (date(2025, 12, 31) - timedelta(days=90 * k + r.randint(0, 30))).isoformat(),
+                 "maintenance_status": r.choice(["EE approved", "AEE verified", "JE inspected"]) if k == 0 else "EE approved",
+                 "maintenance_cost": round(w["aa_amount"] * .02, 2), "maintenance_expenditure": round(w["aa_amount"] * .02 * r.uniform(.6, 1.0), 2),
+                 "routine_inspections": r.randint(1, 4)} for k in range(r.randint(1, 3))]
+    return []

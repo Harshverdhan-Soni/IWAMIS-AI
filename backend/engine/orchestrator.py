@@ -172,6 +172,10 @@ async def answer(pack: DomainPack, entities: EntityIndex, p: Principal, question
     if d:
         return {**base, "answer": d, "mode": "glossary"}
 
+    tres = await _maybe_trace(pack, p, question, base)
+    if tres:
+        return tres
+
     dname, dg = _pick_digest(pack, question, module_hint)
     if dg:
         params, labels = entities.extract(question)
@@ -188,7 +192,7 @@ async def answer(pack: DomainPack, entities: EntityIndex, p: Principal, question
         tid = await llm.choose_template(question, [(c.template.id, c.template.title) for c in cands[:5]])
         chosen = pack.templates.get(tid) if tid else None
     if not chosen:
-        pool = [c.template for c in cands[:4]] or [t for t in pack.templates.values() if t.module in mods][:6]
+        pool = [c.template for c in cands[:4]] or [t for t in pack.templates.values() if t.module in mods and not t.hidden][:6]
         return {**base, "answer": "I couldn't match that to one of the analyses you have access to. "
                                   "Try one of these, or rephrase:",
                 "mode": "clarify", "suggestions": [{"id": t.id, "title": t.title, "module": t.module} for t in pool]}
@@ -210,3 +214,30 @@ async def answer(pack: DomainPack, entities: EntityIndex, p: Principal, question
         return {**result, "answer": computed, "mode": "deterministic",
                 "verification": {"status": "computed", "note": "Figures computed directly from the data."}}
     return await _narrate_verified(pack, result, block, computed, question)
+
+
+async def _maybe_trace(pack: DomainPack, p: Principal, question: str, base: dict) -> dict | None:
+    """'trace work 1050' / 'track Kathua–Basohli road' → Work Trace (a page, not a narration)."""
+    from engine import trace
+    is_trace, pid, words = trace.parse(question)
+    if not is_trace or not trace.available(pack, p) or (not pid and len(words) < 3):
+        return None
+    if pid:
+        tr = await trace.full(pack, p, pid)
+        if not tr:
+            return {**base, "mode": "deterministic", "answer": f"No work with ID {pid} was found within your scope."}
+        o = tr["overview"]
+        done = [s["title"] for s in tr["sections"] if s["status"] == "ok" and s["rows"]]
+        return {**base, "mode": "trace", "shape": "trace", "title": "Work Trace", "trace": {"project_id": pid, "title": o.get("project_title")},
+                "scope": tr["scope"],
+                "answer": f"Work {pid} — {o.get('project_title')} ({o.get('division_name')}). "
+                          f"Physical progress {_fmt(o.get('progress_pct'))}%. "
+                          + (f"Records found: {', '.join(done)}." if done else "No tender, inspection or bill records yet.")
+                          + " Open the Work Trace for the full timeline.",
+                "verification": {"status": "computed", "note": "Figures computed directly from the data."}}
+    rows = await trace.search(pack, p, words, limit=8)
+    if not rows:
+        return {**base, "mode": "deterministic", "answer": f"No work matching “{words}” was found within your scope."}
+    return {**base, "mode": "trace_pick", "shape": "trace_pick", "title": "Work Trace — pick a work",
+            "answer": f"{len(rows)} work(s) match “{words}”. Pick one to open its trace:",
+            "works": [{"project_id": r["project_id"], "title": r["project_title"], "division": r.get("division_name")} for r in rows]}

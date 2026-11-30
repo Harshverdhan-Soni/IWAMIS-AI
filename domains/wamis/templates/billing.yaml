@@ -9,6 +9,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "b.dated >= make_date(left(:fy, 4)::int, 4, 1) AND b.dated < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT count(*) AS ra_bills,
              count(DISTINCT b.project_id) AS works_billed,
@@ -21,9 +24,9 @@ templates:
     labels:
       ra_bills: RA bills
       works_billed: Works billed
-      total_bill_value: Total bill value (unit TBC)
+      total_bill_value: Total bill value (₹ lakh)
       bills_last_30_days: Bills (last 30 days)
-    answer: "{ra_bills} running account bills worth {total_bill_value} have been raised on {works_billed} works; {bills_last_30_days} were raised in the last 30 days."
+    answer: "{ra_bills} running account bills worth ₹ {total_bill_value} lakh have been raised on {works_billed} works; {bills_last_30_days} were raised in the last 30 days."
 
   - id: billing.bill_box_summary
     title: Bills received and passed in accounts (bill box)
@@ -43,10 +46,10 @@ templates:
     shape: scalar
     labels:
       bills_received: Bills received
-      amount_received: Amount received (unit TBC)
-      amount_passed: Amount passed (unit TBC)
+      amount_received: Amount received (₹ lakh)
+      amount_passed: Amount passed (₹ lakh)
       bills_finally_approved: Finally approved
-    answer: "{bills_received} bills totalling {amount_received} were received in accounts; {amount_passed} has been passed and {bills_finally_approved} bills have final approval."
+    answer: "{bills_received} bills totalling ₹ {amount_received} lakh were received in accounts; ₹ {amount_passed} lakh has been passed and {bills_finally_approved} bills have final approval."
 
   - id: billing.top_billed_works
     title: Works with the highest billed value
@@ -55,6 +58,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "b.dated >= make_date(left(:fy, 4)::int, 4, 1) AND b.dated < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT p.project_id, p.project_title, d.division_name,
              count(*) AS ra_bills,
@@ -91,6 +97,34 @@ templates:
     shape: table
     default_limit: 25
 
+  - id: billing.budget_vs_expenditure
+    title: Budget vs expenditure by financial year
+    terms: [budget_expenditure]
+    keywords: [budget, expenditure, utilisation, utilization, spent, spending, budget vs expenditure]
+    featured: true
+    scope: {level: state}
+    sql: |
+      SELECT coalesce(bb.fy, ee.fy) AS financial_year,
+             round(coalesce(bb.budget, 0)::numeric, 2) AS budget_allocation,
+             round(coalesce(ee.spent, 0)::numeric, 2) AS expenditure,
+             round((100 * ee.spent / nullif(bb.budget, 0))::numeric, 1) AS utilisation_pct
+      FROM (SELECT a.financial_year AS fy, sum(a.allocation_amount) AS budget
+            FROM jkpwd.finance_scheme_allocation a WHERE true {{scope}} GROUP BY a.financial_year) bb
+      FULL JOIN (SELECT to_char(date_part('year', x.expenditure_date)::int - CASE WHEN date_part('month', x.expenditure_date) < 4 THEN 1 ELSE 0 END, 'FM0000')
+                        || '-' || to_char(mod(date_part('year', x.expenditure_date)::int + CASE WHEN date_part('month', x.expenditure_date) < 4 THEN 0 ELSE 1 END, 100), 'FM00') AS fy,
+                        sum(x.expenditure_amount) AS spent
+                 FROM jkpwd.finance_expenditure x WHERE x.expenditure_date IS NOT NULL GROUP BY 1) ee ON ee.fy = bb.fy
+      ORDER BY financial_year DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 6
+    labels:
+      financial_year: Financial year
+      budget_allocation: Budget allocation (₹ lakh)
+      expenditure: Expenditure (₹ lakh)
+      utilisation_pct: Utilisation (%)
+    chart: {type: columns, x: financial_year, series: [budget_allocation, expenditure]}
+
   - id: billing.ra_bill_pipeline
     title: RA bills by stage (initiated → verified → approved)
     kpi: true
@@ -99,6 +133,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "b.dated >= make_date(left(:fy, 4)::int, 4, 1) AND b.dated < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT count(*) FILTER (WHERE nullif(trim(b.verified_by),'') IS NULL AND nullif(trim(b.approved_by),'') IS NULL) AS awaiting_verification,
              count(*) FILTER (WHERE nullif(trim(b.verified_by),'') IS NOT NULL AND nullif(trim(b.approved_by),'') IS NULL) AS awaiting_approval,
@@ -147,6 +184,9 @@ templates:
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
+      fy: "b.dated >= make_date(left(:fy, 4)::int, 4, 1) AND b.dated < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+      district: "p.district = :district"
     sql: |
       SELECT to_char(date_trunc('month', b.dated), 'YYYY-MM') AS month,
              count(*) AS ra_bills,
@@ -170,3 +210,94 @@ templates:
         rise: "RA bill value is projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: confirm funds/LOC under the relevant heads in advance and plan bill-box scrutiny capacity before {peak_month}."
         stable: "RA bill value is projected to stay broadly steady ({change_pct}% vs {basis}) at about {next_6_total} over the next 6 months."
         seasonal: "Lowest billing month expected: {low_month}; highest: {peak_month}."
+
+  - id: billing.trace_overview
+    title: Work Trace — overview
+    hidden: true
+    group: overview
+    scope: {level: division, column: p.division}
+    filters:
+      project: "p.project_id = :project"
+    sql: |
+      SELECT p.project_id, p.project_title, d.division_name, ds.district_name,
+             coalesce(s.scheme_name, '(no scheme)') AS scheme_name,
+             CASE WHEN p.infra_bridge IS NOT NULL THEN 'Bridge' WHEN p.infra_building IS NOT NULL THEN 'Building'
+                  WHEN p.infra_road IS NOT NULL THEN 'Road' ELSE 'Other' END AS asset_type,
+             p.created_on AS proposed_on,
+             p.aa_approval_date, p.aa_approval_no, round(coalesce(p.approve_amount,0)::numeric,2) AS aa_amount,
+             p.ts_approval_date, p.ts_approval_no, round(coalesce(p.ts_approve_amount,0)::numeric,2) AS ts_amount,
+             p.commence_date, p.scheduled_days,
+             (p.commence_date + make_interval(days => p.scheduled_days))::date AS scheduled_completion,
+             round(coalesce(p.progress,0)::numeric,1) AS progress_pct, p.last_inspection_date
+      FROM jkpwd.project p
+      LEFT JOIN jkpwd.division d ON d.division_id = p.division
+      LEFT JOIN jkpwd.district ds ON ds.district_id = p.district
+      LEFT JOIN jkpwd.finance_scheme s ON s.scheme_id = p.scheme
+      WHERE true {{scope}} {{filters}}
+      LIMIT :limit
+    shape: table
+    default_limit: 1
+    labels:
+      project_id: Work ID
+      project_title: Work
+      division_name: Division
+      district_name: District
+      scheme_name: Scheme
+      asset_type: Asset type
+      proposed_on: Proposed on
+      aa_approval_date: AA date
+      aa_approval_no: AA number
+      aa_amount: AA amount (₹ lakh)
+      ts_approval_date: TS date
+      ts_approval_no: TS number
+      ts_amount: TS amount (₹ lakh)
+      commence_date: Commenced on
+      scheduled_days: Scheduled days
+      scheduled_completion: Scheduled completion
+      progress_pct: Physical progress (%)
+      last_inspection_date: Last inspection
+
+  - id: billing.trace_search
+    title: Work Trace — find a work
+    hidden: true
+    group: search
+    scope: {level: division, column: p.division}
+    filters:
+      project: "p.project_id = :project"
+      q1: "p.project_title ILIKE '%' || :q1 || '%'"
+      q2: "p.project_title ILIKE '%' || :q2 || '%'"
+      q3: "p.project_title ILIKE '%' || :q3 || '%'"
+    sql: |
+      SELECT p.project_id, p.project_title, d.division_name,
+             round(coalesce(p.progress,0)::numeric,1) AS progress_pct, p.aa_approval_date
+      FROM jkpwd.project p
+      LEFT JOIN jkpwd.division d ON d.division_id = p.division
+      WHERE true {{scope}} {{filters}}
+      ORDER BY p.aa_approval_date DESC NULLS LAST
+      LIMIT :limit
+    shape: table
+    default_limit: 15
+
+  - id: billing.trace_bills
+    title: Running account bills
+    hidden: true
+    group: bills
+    scope: {level: division, column: p.division}
+    filters:
+      project: "p.project_id = :project"
+    sql: |
+      SELECT b.dated AS bill_date, b.bill_type, round(coalesce(b.bill_value,0)::numeric,2) AS bill_value,
+             CASE WHEN b.approved_by IS NOT NULL THEN 'Approved' WHEN b.verified_by IS NOT NULL THEN 'Verified'
+                  ELSE 'Initiated' END AS stage
+      FROM jkpwd.account_running_account_bill b
+      JOIN jkpwd.project p ON p.project_id = b.project_id
+      WHERE true {{scope}} {{filters}}
+      ORDER BY b.dated DESC NULLS LAST
+      LIMIT :limit
+    shape: table
+    default_limit: 30
+    labels:
+      bill_date: Bill date
+      bill_type: Bill type
+      bill_value: Bill value (₹ lakh)
+      stage: Stage

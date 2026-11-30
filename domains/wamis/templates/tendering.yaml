@@ -9,6 +9,7 @@ templates:
     scope: {level: division, column: t.division}
     filters:
       division: "t.division = :division"
+      fy: "t.tender_date >= make_date(left(:fy, 4)::int, 4, 1) AND t.tender_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
     sql: |
       SELECT count(*) AS tenders,
              count(*) FILTER (WHERE t.alloted_cost IS NOT NULL AND t.alloted_cost > 0) AS tenders_awarded,
@@ -22,9 +23,9 @@ templates:
       tenders: Tenders
       tenders_awarded: Awarded
       tenders_terminated: Terminated
-      total_estimated_cost: Total estimated cost (unit TBC)
-      total_allotted_cost: Total allotted cost (unit TBC)
-    answer: "There are {tenders} tenders: {tenders_awarded} awarded and {tenders_terminated} terminated. Total estimated cost is {total_estimated_cost} against an allotted cost of {total_allotted_cost}."
+      total_estimated_cost: Total estimated cost (₹ lakh)
+      total_allotted_cost: Total allotted cost (₹ lakh)
+    answer: "There are {tenders} tenders: {tenders_awarded} awarded and {tenders_terminated} terminated. Total estimated cost is ₹ {total_estimated_cost} lakh against an allotted cost of ₹ {total_allotted_cost} lakh."
 
   - id: tendering.upcoming_bid_openings
     title: Tenders with bid opening in the next 30 days
@@ -53,6 +54,7 @@ templates:
     scope: {level: division, column: t.division}
     filters:
       division: "t.division = :division"
+      fy: "t.tender_date >= make_date(left(:fy, 4)::int, 4, 1) AND t.tender_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
     sql: |
       SELECT t.tender_id, t.tender_title, b.aggrement_number AS agreement_number,
              b.date_of_aggreement::date AS agreement_date,
@@ -73,6 +75,7 @@ templates:
     scope: {level: division, column: t.division}
     filters:
       division: "t.division = :division"
+      fy: "t.tender_date >= make_date(left(:fy, 4)::int, 4, 1) AND t.tender_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
     sql: |
       SELECT to_char(date_trunc('month', t.tender_date), 'YYYY-MM') AS month,
              count(*) AS tenders,
@@ -95,3 +98,34 @@ templates:
         rise: "Tender volume is projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: plan evaluation-committee slots and BOQ vetting for {peak_month}."
         stable: "Tender volume is projected to stay broadly steady ({change_pct}% vs {basis})."
         seasonal: "Busiest tendering month expected: {peak_month}."
+
+  - id: tendering.trace_tenders
+    title: Tender and contract
+    hidden: true
+    group: tender
+    scope: {level: division, column: p.division}
+    filters:
+      project: "p.project_id = :project"
+    sql: |
+      SELECT t.tender_id, t.tender_title, t.tender_date, t.bid_oppening_date AS bid_opening_date,
+             round(coalesce(t.estimated_cost,0)::numeric,2) AS estimated_cost,
+             round(coalesce(t.alloted_cost,0)::numeric,2) AS allotted_cost,
+             b.aggrement_number AS agreement_number, b.date_of_aggreement AS agreement_date,
+             b.contract_valid_till
+      FROM jkpwd.tender t
+      JOIN jkpwd.project p ON p.project_id = t.project
+      LEFT JOIN jkpwd.boq_contract b ON b.tender_id = t.tender_id
+      WHERE true {{scope}} {{filters}}
+      ORDER BY t.tender_date DESC NULLS LAST
+      LIMIT :limit
+    shape: table
+    default_limit: 10
+    labels:
+      tender_title: Tender
+      tender_date: Tender date
+      bid_opening_date: Bid opening
+      estimated_cost: Estimated cost (₹ lakh)
+      allotted_cost: Allotted cost (₹ lakh)
+      agreement_number: Agreement no.
+      agreement_date: Agreement date
+      contract_valid_till: Contract valid till

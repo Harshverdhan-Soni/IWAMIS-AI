@@ -47,6 +47,8 @@ def rank(pack: DomainPack, question: str, allowed_modules: list[str],
     wants_stage = bool(STAGE_RE.search(ql))
     cands = []
     for t in pack.templates.values():
+        if t.hidden:
+            continue
         if t.module not in allowed_modules:
             continue
         term_hits = [x for x in t.terms if x in terms]

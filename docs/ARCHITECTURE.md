@@ -86,3 +86,31 @@ after the due date are listed with the projected slip, so action can be taken wh
 - **Module-wise suggested questions:** `modules.yaml → suggestions` (shown while the user is in that
   module) and `domain.yaml → home_suggestions` (dashboard). `tests/test_suggestions.py` asks every
   suggestion and checks it is answered from its own module — no suggestion can lead to a dead end.
+
+## Common filters, home strip, badges, Work Trace (v10)
+
+Added after comparing with the live JKPWD dashboards.
+
+- **Common filter bar** (division · district · financial year · asset type) above every
+  module. Each template declares which filters it supports (`filters:` in its YAML); the
+  API reports `not_applied` for an active filter a template cannot use, and the UI tags
+  that card "Not filtered by …" instead of silently showing unfiltered figures.
+  Values are type-checked in `sqlbuild.clean_params` (ints, `YYYY-YY` FY, road|bridge|building)
+  and always bound — a malformed value is dropped, never inlined.
+  FY basis: proposals by `created_on`, works by `aa_approval_date`, everything else by
+  its own event date (see glossary `financial_year`). Forecasts ignore the FY filter
+  (they need the full monthly history).
+- **Home headline strip** (`domain.yaml → headline`) and **sidebar badges**
+  (`domain.yaml → badges`: items waiting at every stage except the last). Each tile or
+  badge runs only if the role can open that module. `GET /api/home`.
+- **Budget vs expenditure** (`billing.budget_vs_expenditure`, state-level only) as a
+  grouped column chart (`chart.type: columns`) with the table beside it.
+- **Work Trace** (`domain.yaml → trace`, `engine/trace.py`, `GET /api/trace/search`,
+  `GET /api/trace/{id}`): one page per work. Overview and each section are ordinary
+  hidden templates, so RBAC and division scope apply per section; sections the role
+  cannot open are shown as "Not available to your role". Rows with a `project_id`
+  anywhere in the app open the trace; IWAMS Sahayak answers "trace work 1050" /
+  "trace Akhnoor road".
+- **Units**: amounts are shown in ₹ lakh (as in IWAMS screens; `amount_unit_label`),
+  snow-clearance length in km. Charts show "354 L" / "12.4 Cr".
+- AF-11 now also checks decimal figures (e.g. "538.42 lakh"), since lakh amounts are small numbers.
