@@ -28,6 +28,13 @@ class EntityIndex:
         self.values[entity] = [(i, n, _tokens(n, self.stop)) for i, n in rows if n and _tokens(n, self.stop)]
 
     async def load(self, entities_cfg: dict) -> None:
+        from engine.config import settings
+        if settings.DATA_MODE == "demo":
+            from engine.demo import entity_values
+            for name, rows in entity_values().items():
+                self.add(name, rows)
+            log.info("entities: demo values loaded")
+            return
         for name, cfg in (entities_cfg or {}).items():
             sql = f"SELECT {cfg['id']} AS id, {cfg['name']} AS name FROM {cfg['table']}"  # identifiers from reviewed YAML
             try:

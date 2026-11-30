@@ -18,7 +18,7 @@ export default function Login({ domain, onLogin }) {
           <div className="wm-divider" />
           <span className="wm-dept">{t.dept}</span>
           <span className="wm-dept-sub">{t.dept_sub}</span>
-          <p>AI-assisted analytics for the IWAMS modules. Figures are computed directly from WAMIS records; AI text is verified before it is shown.</p>
+          <p>AI-assisted analytics for the IWAMS modules. Standalone analytics on the J&K PWD data (dump / demo) — not connected to the live IWAMS application. Figures are computed in code; AI text is verified before it is shown.</p>
         </div>
         <form className="login-form" onSubmit={submit}>
           <h2>Sign in</h2>

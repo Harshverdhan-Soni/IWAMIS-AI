@@ -27,8 +27,14 @@ data_engine = create_async_engine(
 )
 DataSession = async_sessionmaker(data_engine, class_=AsyncSession, expire_on_commit=False)
 
-state_engine = create_async_engine(settings.STATE_DB_URL, pool_size=5, max_overflow=5,
-                                   pool_pre_ping=True, pool_recycle=1800)
+if settings.STATE_DB_URL.startswith("sqlite"):
+    import os as _os
+    _path = settings.STATE_DB_URL.split(":///", 1)[-1]
+    _os.makedirs(_os.path.dirname(_os.path.abspath(_path)) or ".", exist_ok=True)
+    state_engine = create_async_engine(settings.STATE_DB_URL)
+else:
+    state_engine = create_async_engine(settings.STATE_DB_URL, pool_size=5, max_overflow=5,
+                                       pool_pre_ping=True, pool_recycle=1800)
 StateSession = async_sessionmaker(state_engine, class_=AsyncSession, expire_on_commit=False)
 StateBase = declarative_base()
 

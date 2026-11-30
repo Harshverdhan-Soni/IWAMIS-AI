@@ -1,5 +1,13 @@
 # Architecture
 
+IWAMIS-AI is standalone: it never connects to the live IWAMS application.
+
+## Data modes
+- **demo** (default): `engine/demo.py` generates deterministic, realistic sample rows for every template
+  from the template's own output columns. The template is still rendered, so RBAC and scope checks run
+  exactly as with real data; only SQL execution is replaced. State (users, audit) uses a local SQLite file.
+- **dump**: templates run on the restored J&K PWD dump (`iwamis_jkpwd`) through the SELECT-only role.
+
 ```
 Officer ──► nginx (iwamis-frontend :3010) ──► FastAPI (iwamis-backend)
                                                 │
@@ -10,10 +18,11 @@ Officer ──► nginx (iwamis-frontend :3010) ──► FastAPI (iwamis-backen
                   small-model shortlist fallback)│
              ─► 3 render template:               │  scope + filters as BOUND params, LIMIT ≤ 200
                   {{scope}} → col = ANY(:ids)    │
-             ─► 4 run on iwamis_jkpwd            │  role iwamis_ro: SELECT-only, read-only txn, 15 s timeout
+             ─► 4 run: dump → iwamis_jkpwd       │  role iwamis_ro: SELECT-only, read-only txn, 15 s timeout
+                     demo → engine/demo.py       │  sample rows, same columns, same RBAC
              ─► 5 small model narrates block     │  temperature 0, keep_alive 5m (shared GPU)
              ─► 6 AF-11 verify every figure      │  strict: unverified narration → computed answer
-             ─► audit (iwamis_state.audit_log)   │
+             ─► audit (state DB: SQLite or iwamis_state)
 ```
 
 ## Safety layers (defence in depth)

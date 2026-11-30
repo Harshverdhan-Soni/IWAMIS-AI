@@ -11,6 +11,7 @@ from api.state import entities, pack
 from engine.audit import get_audit_logs, log_action
 from engine.auth.rbac import AccessDenied, Principal, allowed_modules, check_module
 from engine.auth.security import create_token, hash_password, throttle, verify_password
+from engine.config import settings
 from engine.db import StateSession
 from engine.models import AppUser
 from engine.orchestrator import answer, run_template, scope_label
@@ -62,7 +63,7 @@ async def me(p: Principal = Depends(current_user)):
 async def domain_info():
     d = pack.domain
     return {"name": d["name"], "long_name": d.get("long_name"), "theme": d.get("theme", {}),
-            "data_as_of": d.get("data_as_of"),
+            "data_as_of": d.get("data_as_of"), "data_mode": settings.DATA_MODE,
             "modules": [{**{k: m.get(k) for k in ("id", "name", "menu_label", "phase", "enabled", "summary", "icon")}, "no": m.get("code")}
                         for m in pack.modules]}
 

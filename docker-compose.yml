@@ -7,13 +7,18 @@
 #  ports 3000/8000/5434/5436, ~/sahayak-deploy/.env.
 #  Ollama on the host is SHARED (called over HTTP, never reconfigured).
 #
-#  Run from the repo root on the server:
-#     docker compose -p iwamis up -d
+#  NEVER connects to the live IWAMS application. Data comes from either
+#  generated sample data (DATA_MODE=demo, default) or the restored dump.
+#
+#  Demo (no database):   docker compose -p iwamis up -d --build
+#  With the dump:        DATA_MODE=dump in .env, then
+#                        docker compose -p iwamis --profile db up -d --build
 # ============================================================
 name: iwamis
 
 services:
-  iwamis-db:
+  iwamis-db:                         # only needed for DATA_MODE=dump (profile "db")
+    profiles: ["db"]
     image: postgis/postgis:16-3.4
     container_name: iwamis-db
     restart: unless-stopped
@@ -37,12 +42,10 @@ services:
     build: ./backend
     container_name: iwamis-backend
     restart: unless-stopped
-    depends_on:
-      iwamis-db:
-        condition: service_healthy
     environment:
+      DATA_MODE: "${DATA_MODE:-demo}"          # demo = sample data, no DB; dump = restored dump
       DATA_DB_URL: "postgresql+asyncpg://iwamis_ro:${IWAMIS_RO_PASSWORD}@iwamis-db:5432/iwamis_jkpwd"
-      STATE_DB_URL: "postgresql+asyncpg://iwamis_app:${IWAMIS_APP_PASSWORD}@iwamis-db:5432/iwamis_state"
+      STATE_DB_URL: "${STATE_DB_URL:-sqlite+aiosqlite:////app/data/iwamis_state.db}"   # users + audit
       JWT_SECRET: "${JWT_SECRET:?set in .env}"
       OLLAMA_BASE_URL: "http://host.docker.internal:11434"
       LLM_ENABLED: "${LLM_ENABLED:-true}"
@@ -54,6 +57,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ./domains/wamis:/domains/wamis:ro
+      - ./data:/app/data                         # SQLite state (users, audit) on /home with the repo
     ports:
       - "127.0.0.1:8010:8000"                              # debugging only; users go via the frontend
     cpus: 1.0

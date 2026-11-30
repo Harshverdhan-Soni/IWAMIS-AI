@@ -8,12 +8,18 @@ class Settings(BaseSettings):
     # Domain pack
     DOMAIN_DIR: str = "../domains/wamis"
 
+    # Data source. IWAMIS-AI never connects to the live IWAMS application.
+    #   demo — realistic SAMPLE rows generated in code (UI design / demos; no database)
+    #   dump — the restored J&K PWD dump (offline snapshot) in iwamis-db, read-only
+    DATA_MODE: str = "demo"
+
     # Read-only WAMIS data DB (restored dump). Connect as the SELECT-only role.
     DATA_DB_URL: str = "postgresql+asyncpg://iwamis_ro:change-me@localhost:5440/iwamis_jkpwd"
     DATA_STATEMENT_TIMEOUT_MS: int = 15000
 
-    # IWAMIS-AI state DB (users, audit) — separate database, same container.
-    STATE_DB_URL: str = "postgresql+asyncpg://iwamis_app:change-me@localhost:5440/iwamis_state"
+    # IWAMIS-AI state DB (users, audit). Default: a local SQLite file, so demo mode
+    # needs no Postgres. With the dump restored you may point this at iwamis_state.
+    STATE_DB_URL: str = "sqlite+aiosqlite:///./data/iwamis_state.db"
 
     # Auth
     JWT_SECRET: str = "dev-only-change-me"

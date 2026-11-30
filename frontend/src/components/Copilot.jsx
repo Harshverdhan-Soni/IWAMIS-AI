@@ -13,9 +13,9 @@ const QUICK = [
 
 function Badge({ v }) {
   if (!v) return null
-  if (v.status === 'verified') return <span className="wai-badge ok"><i className="fas fa-shield-halved" /> Figures verified against WAMIS data</span>
+  if (v.status === 'verified') return <span className="wai-badge ok"><i className="fas fa-shield-halved" /> Figures verified against the data</span>
   if (v.status === 'flagged') return <span className="wai-badge warn"><i className="fas fa-triangle-exclamation" /> AI text withheld — computed figures shown</span>
-  return <span className="wai-badge ok"><i className="fas fa-calculator" /> Computed from WAMIS data</span>
+  return <span className="wai-badge ok"><i className="fas fa-calculator" /> Computed from the data</span>
 }
 
 function BotMsg({ r, ask }) {
@@ -59,7 +59,7 @@ export default function Copilot({ open, onClose, module, moduleName, name = 'WAM
         <button className="wai-x" type="button" onClick={onClose} aria-label="Close"><i className="fas fa-xmark" /></button>
       </div>
       <div className="wai-body" ref={body}>
-        <div className="wai-msg bot"><b>Namaskar</b>{'\n'}Ask me about {moduleName ? <b>{moduleName}</b> : 'any of your modules'} — works, proposals, tenders, bills, quality or contractors. Every figure I give is computed from WAMIS records.</div>
+        <div className="wai-msg bot"><b>Namaskar</b>{'\n'}Ask me about {moduleName ? <b>{moduleName}</b> : 'any of your modules'} — works, proposals, tenders, bills, quality or contractors. Every figure I give is computed from the data, never guessed.</div>
         {msgs.map((m, i) => m.me ? <div key={i} className="wai-msg me">{m.text}</div> : <BotMsg key={i} r={m.r} ask={ask} />)}
         {busy && <div className="wai-msg bot"><span className="typing"><span /><span /><span /></span></div>}
       </div>

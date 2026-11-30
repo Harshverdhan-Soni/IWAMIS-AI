@@ -1,0 +1,84 @@
+# Demo mode: every template yields plausible rows with exactly the template's
+# output columns; RBAC is still enforced; full API flow works on SQLite state.
+import asyncio
+import os
+
+import pytest
+
+from engine import demo, orchestrator
+from engine.auth.rbac import AccessDenied, Principal
+from engine.config import settings
+from engine.domain import load_domain
+
+pack = load_domain(os.environ["DOMAIN_DIR"])
+STATE = Principal("s", "dcw", "state")
+EE = Principal("e", "ee", "divisions", (12,))
+
+
+def test_every_template_generates_rows():
+    for t in pack.templates.values():
+        rows = demo.rows_for(t, STATE, {})
+        assert rows, t.id
+        expected = list(t.labels) if t.shape == "scalar" else demo.output_columns(t.sql)
+        assert list(rows[0].keys()) == expected, t.id
+
+
+def test_deterministic_and_scoped():
+    t = pack.templates["execution.kpi_overview"]
+    assert demo.rows_for(t, EE, {}) == demo.rows_for(t, EE, {})
+    assert demo.rows_for(t, EE, {})[0]["works_completed"] < demo.rows_for(t, STATE, {})[0]["works_completed"] * 1.5
+
+
+def test_rbac_still_enforced_in_demo(monkeypatch):
+    monkeypatch.setattr(settings, "DATA_MODE", "demo")
+    acc = Principal("a", "accounts", "divisions", (12,))
+    with pytest.raises(AccessDenied):
+        asyncio.run(orchestrator.run_template(pack, pack.templates["execution.kpi_overview"], acc, {}))
+    nodiv = Principal("n", "ee", "divisions", ())
+    with pytest.raises(AccessDenied):
+        asyncio.run(orchestrator.run_template(pack, pack.templates["execution.kpi_overview"], nodiv, {}))
+
+
+def test_api_flow_demo(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "DATA_MODE", "demo")
+    monkeypatch.setattr(settings, "LLM_ENABLED", False)
+    from fastapi.testclient import TestClient
+    import main
+    from engine.auth.security import hash_password
+    from engine.db import StateSession, create_state_tables
+    from engine.models import AppUser
+
+    async def seed():
+        await create_state_tables()
+        async with StateSession() as s:
+            from sqlalchemy import delete
+            await s.execute(delete(AppUser).where(AppUser.username == "ee.demo"))
+            s.add(AppUser(username="ee.demo", password_hash=hash_password("demo-pass-123"), role="ee",
+                          scope_level="divisions", scope_ids="12,14", full_name="Demo EE"))
+            await s.commit()
+    asyncio.run(seed())
+    with TestClient(main.app) as c:
+        assert c.post("/api/auth/login", json={"username": "ee.demo", "password": "wrong"}).status_code == 401
+        tok = c.post("/api/auth/login", json={"username": "ee.demo", "password": "demo-pass-123"}).json()["token"]
+        h = {"Authorization": f"Bearer {tok}"}
+        assert c.get("/api/domain").json()["data_mode"] == "demo"
+        mods = c.get("/api/modules", headers=h).json()
+        assert {m["id"] for m in mods} >= {"execution", "billing"}
+        k = c.get("/api/modules/execution/kpis", headers=h).json()
+        assert k["kpis"] and all(x["error"] is None for x in k["kpis"]) and "DEMO" in k["scope"]
+        r = c.post("/api/chat", json={"message": "Which works are delayed?"}, headers=h).json()
+        assert r["template"] == "execution.delayed_works_list" and r["rows"]
+        r = c.post("/api/chat", json={"message": "What are my pending approvals?"}, headers=h).json()
+        assert r["shape"] == "digest" and len(r["parts"]) == 4
+        assert c.get("/api/audit", headers=h).status_code == 403          # EE cannot view audit
+
+
+def test_scalar_subcounts_never_exceed_total():
+    for t in pack.templates.values():
+        if t.shape != "scalar":
+            continue
+        row = demo.rows_for(t, STATE, {})[0]
+        keys = list(row)
+        counts = [k for k in keys if not any(x in k for x in ("avg", "amount", "cost", "value", "length", "days"))]
+        if counts and t.id not in ("proposal.approval_stage", "execution.eot_pipeline", "billing.ra_bill_pipeline", "billing.bill_box_pipeline"):
+            assert all(row[k] <= row[counts[0]] for k in counts), (t.id, row)

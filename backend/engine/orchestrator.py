@@ -15,6 +15,7 @@ import logging
 from engine import verification
 from engine.auth.rbac import AccessDenied, Principal, allowed_modules, check_module
 from engine.config import settings
+from engine import demo
 from engine.db import run_select
 from engine.domain import DomainPack, Template
 from engine.entities import EntityIndex
@@ -28,13 +29,17 @@ log = logging.getLogger("iwamis.orchestrator")
 
 def scope_label(p: Principal, labels: dict) -> str:
     base = "all divisions" if p.scope_level == "state" else f"your {len(p.scope_ids)} assigned division(s)"
+    if settings.DATA_MODE == "demo":
+        base += " — DEMO sample data"
     extra = ", ".join(f"{k}: {v}" for k, v in labels.items())
     return f"{base}{' — ' + extra if extra else ''}"
 
 
 async def run_template(pack: DomainPack, t: Template, p: Principal, params: dict) -> list[dict]:
     check_module(pack.roles, pack.enabled_modules, p, t.module)
-    sql, bound = render(t, p, params)
+    sql, bound = render(t, p, params)          # RBAC/scope enforced in both modes
+    if settings.DATA_MODE == "demo":
+        return demo.rows_for(t, p, params)
     return await run_select(sql, bound)
 
 

@@ -1,5 +1,21 @@
 # Deployment on the shared server (next to SAHAYAK-AI)
 
+IWAMIS-AI never connects to the live IWAMS application. Start in **demo mode** (no database) to review
+the UI; switch to **dump mode** after the restore.
+
+## Quick start — demo mode (no database, no restore)
+```bash
+cd ~/projects/IWAMIS-AI && git pull
+cp .env.example .env && nano .env            # set JWT_SECRET (openssl rand -base64 32 | tr -d '/+=')
+docker compose -p iwamis up -d --build       # starts backend + frontend only (iwamis-db is profile "db")
+docker compose -p iwamis exec iwamis-backend python cli.py create-user admin --role admin --name "Administrator"
+docker compose -p iwamis exec iwamis-backend python cli.py create-user ee.demo --role ee --divisions 12,14
+```
+Open `http://192.168.3.2:3010`. Demo division ids: 12 Jammu South, 14 Kathua, 15 Udhampur, 21 Srinagar,
+22 Anantnag, 23 Baramulla, 24 Rajouri, 31 Mechanical Jammu. Users and audit are stored in `./data/iwamis_state.db`.
+
+## Dump mode (real data, offline snapshot)
+
 Server: `192.168.3.2`, user `hwtuser2`. SAHAYAK-AI lives in `~/projects/SAHAYAK-AI` and is **not touched**.
 
 | | SAHAYAK-AI (live) | IWAMIS-AI |
@@ -39,9 +55,10 @@ bash scripts/setup_db.sh
 ```
 Refuses to run if `iwamis_jkpwd` already exists. Produces `logs/rowcounts_*.csv`, `logs/freshness_*.csv`.
 
-## 5. Start the app
+## 5. Start the app in dump mode
 ```bash
-docker compose -p iwamis up -d --build
+sed -i 's/^DATA_MODE=.*/DATA_MODE=dump/' .env
+docker compose -p iwamis --profile db up -d --build
 docker compose -p iwamis exec iwamis-backend python cli.py create-user admin --role admin --name "Administrator"
 curl -s http://127.0.0.1:8010/api/health
 ```

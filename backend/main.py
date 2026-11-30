@@ -21,7 +21,7 @@ app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.CO
 @app.on_event("startup")
 async def startup():
     log.info(f"domain pack '{pack.domain['id']}': {len(pack.templates)} templates, "
-             f"{len(pack.enabled_modules)} enabled modules")
+             f"{len(pack.enabled_modules)} enabled modules — DATA_MODE={settings.DATA_MODE}")
     try:
         await create_state_tables()
         log.info("✓ state DB ready")
@@ -32,5 +32,6 @@ async def startup():
 
 @app.get("/api/health")
 async def health():
-    return {"status": "running", "data_db": await ping(data_engine), "state_db": await ping(state_engine),
+    data = "demo (no database)" if settings.DATA_MODE == "demo" else await ping(data_engine)
+    return {"status": "running", "data_mode": settings.DATA_MODE, "data_db": data, "state_db": await ping(state_engine),
             "domain": pack.domain["id"], "templates": len(pack.templates)}

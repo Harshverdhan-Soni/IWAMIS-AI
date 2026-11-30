@@ -1,6 +1,10 @@
 import React from 'react'
 import { fmt } from '../api.js'
 
+// Big amounts: whole numbers; shrink the figure so it never overflows the tile.
+const tileText = (v) => fmt(typeof v === 'number' && Math.abs(v) >= 100000 ? Math.round(v) : v)
+const tileSize = (txt) => (txt.length > 13 ? 18 : txt.length > 10 ? 22 : txt.length > 8 ? 26 : 30)
+
 // WAMIS KPI tile palette: gold = counts/amounts, teal = averages, emerald = done/valid,
 // terracotta = pending/delayed/expired (ATR), navy = everything else.
 function look(key, label) {
@@ -24,7 +28,7 @@ export default function KpiTiles({ values = {}, labels = {} }) {
           <div key={k} className={`tile ${tone}`}>
             <i className={`fa-solid ${icon} wm`} />
             <div className="l">{label}</div>
-            <div className="v">{fmt(v)}</div>
+            <div className="v" style={{ fontSize: tileSize(tileText(v)) }}>{tileText(v)}</div>
           </div>
         )
       })}

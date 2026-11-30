@@ -75,6 +75,7 @@ body.wai-open .wai-launch{background:var(--wm-gold);color:#0d2c5f}
 .breadcrumb-holder .active{color:var(--wm-muted)}
 .notice{background:var(--wm-gold-soft);border-bottom:1px solid #efdcae;color:#7a5a12;font-size:12px;padding:6px 22px}
 .notice i{margin-right:6px}
+.notice.demo{background:#eaf2fd;border-bottom-color:#c9dbf5;color:#0d2c5f}
 
 /* ---------- Content ---------- */
 .content{padding:20px 24px 40px}

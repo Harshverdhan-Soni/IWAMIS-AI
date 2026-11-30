@@ -5,6 +5,15 @@ Management System, PWD). Officers ask plain-English questions; every figure is c
 SQL from WAMIS data; a small local model only routes and narrates; every narrated number
 is verified (AF-11) before it is shown.
 
+**Standalone — never connects to the live IWAMS application.** Two data modes:
+
+| `DATA_MODE` | Data | Needs |
+|---|---|---|
+| `demo` (default) | realistic sample data generated in code (J&K divisions, roads, schemes, grades) — for UI design and demos | nothing but Docker |
+| `dump` | the restored J&K PWD dump (`jkpwd_2026_05_08_from_local.backup`), read-only offline snapshot | `scripts/setup_db.sh` |
+
+RBAC, scoping, routing, AF-11 verification and audit behave identically in both modes.
+
 Built as **engine + domain pack**:
 
 | Layer | Path | What it is |
@@ -21,6 +30,14 @@ Nothing here touches SAHAYAK-AI or the NHM databases.
 - Design (module map, dashboard, analytics, semantic layer): `docs/PHASE1_DESIGN.md`
 - Architecture and request flow: `docs/ARCHITECTURE.md`
 - Server deployment and DB restore: `docs/DEPLOYMENT.md`
+
+## Run the demo (no database)
+```bash
+cp .env.example .env            # set JWT_SECRET
+docker compose -p iwamis up -d --build
+docker compose -p iwamis exec iwamis-backend python cli.py create-user admin --role admin
+# open http://<server>:3010
+```
 
 ## Quick test (no database needed)
 ```bash
