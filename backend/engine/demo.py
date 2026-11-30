@@ -195,7 +195,70 @@ def _split_parts(row: dict, r: random.Random) -> dict:
     return row
 
 
+# ── filters on sample data: a filtered figure is always a share of the unfiltered one ──
+FILTER_KEYS = ("division", "district", "fy", "asset_type", "scheme", "road_category", "contractor_class")
+ASSET_SHARE = {"road": .62, "bridge": .14, "building": .24}                  # shares add up to the whole
+_DIV_W = dict(zip([d for d, _ in DIVISIONS], [1.3, .9, 1.0, 1.2, 1.0, .9, .8, .5]))
+_DIST_W = dict(zip([d for d, _ in DISTRICTS], [1.4, .8, .9, 1.3, 1.0, .9, .9, .6, .6, .6]))
+KEEP_AS_IS = ("avg", "marks", "pct", "hours", "percent")                     # averages/ratios are not shares
+
+
+def _share(params: dict, p: Principal, monthly: bool) -> float:
+    f = 1.0
+    if params.get("asset_type"):
+        f *= ASSET_SHARE.get(params["asset_type"], 1)
+    if params.get("division"):
+        pool = [d for d in _DIV_W if p.scope_level == "state" or d in p.scope_ids] or list(_DIV_W)
+        f *= _DIV_W.get(params["division"], 0) / sum(_DIV_W[d] for d in pool) if params["division"] in pool else 0
+    if params.get("district"):
+        f *= _DIST_W.get(params["district"], .5) / sum(_DIST_W.values())
+    if params.get("fy") and not monthly:                 # monthly series are cut to the FY's months instead
+        age = max(0, 2025 - int(str(params["fy"])[:4]))
+        f *= [.24, .2, .17, .14, .1, .07][min(age, 5)]
+    for k in ("scheme", "road_category", "contractor_class"):
+        if params.get(k):
+            f *= .2
+    return f
+
+
+def _scaled(row: dict, f: float, r: random.Random | None = None) -> dict:
+    out = {}
+    for k, v in row.items():
+        if isinstance(v, float) and any(x in k.lower() for x in KEEP_AS_IS) and r is not None:
+            out[k] = round(min(100.0, v * r.uniform(.92, 1.08)), 1) if "pct" in k or "progress" in k else round(v * r.uniform(.92, 1.08), 1)
+        elif isinstance(v, bool) or not isinstance(v, (int, float)) or k.endswith("_id") or any(x in k.lower() for x in KEEP_AS_IS):
+            out[k] = v
+        elif isinstance(v, int):
+            out[k] = int(v * f)
+        else:
+            out[k] = round(v * f, 2)
+    return out
+
+
 def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
+    """Sample rows. Filters an analysis does not support are ignored (as in SQL);
+    for totals, breakdowns and trends a filtered result is the unfiltered one × a
+    fixed share, so a subset never exceeds the whole (Buildings ≤ all assets)."""
+    params = {k: v for k, v in params.items() if k in t.filters or k == "limit"}
+    active = {k: v for k, v in params.items() if k in FILTER_KEYS and v is not None}
+    if not active or t.group or (t.chart or {}).get("type") == "map":
+        return _rows_raw(t, p, params)
+    from engine.domain import output_columns as _oc
+    cols = _oc(t.sql)
+    if t.shape == "table" and "project_id" in cols:      # lists of works: re-picked to match the filters
+        return _rows_raw(t, p, params)
+    monthly = bool(cols) and cols[0] == "month"
+    base = {k: v for k, v in params.items() if k not in FILTER_KEYS}
+    rows = _rows_raw(t, p, {**base, **({"limit": 36} if monthly and active.get("fy") else {})})
+    if monthly and active.get("fy"):
+        y = int(str(active["fy"])[:4])
+        rows = [x for x in rows if f"{y}-04" <= x["month"] <= f"{y + 1}-03"]
+    f = _share(active, p, monthly)
+    rr = _rng(t.id, "avg", tuple(sorted((k, str(v)) for k, v in active.items())))
+    return [_scaled(x, f, rr) for x in rows]
+
+
+def _rows_raw(t: Template, p: Principal, params: dict) -> list[dict]:
     if t.group:
         return trace_rows(t, p, params)
     if (t.chart or {}).get("type") == "map":

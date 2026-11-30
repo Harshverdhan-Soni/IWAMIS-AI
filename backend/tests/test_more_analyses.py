@@ -75,3 +75,15 @@ def test_sample_data_honours_asset_and_district_filters():
     assert {p["division_name"] for p in demo.rows_for(T["execution.map_works"], S, {"district": 5})} == {"R&B Division Anantnag"}
     for r in demo.rows_for(T["execution.delayed_works_list"], S, {"asset_type": "building"}):
         assert demo.work(r["project_id"])["asset_type"] == "Building"
+
+
+def test_filtered_sample_figures_never_exceed_the_whole():
+    T = pack.templates["execution.kpi_overview"]
+    whole = demo.rows_for(T, S, {"fy": "2025-26"})[0]
+    parts = [demo.rows_for(T, S, {"fy": "2025-26", "asset_type": a})[0] for a in ("road", "bridge", "building")]
+    for k in ("works_in_progress", "works_completed", "works_delayed"):
+        assert all(p[k] <= whole[k] for p in parts) and sum(p[k] for p in parts) <= whole[k]
+    assert demo.rows_for(T, S, {"fy": "2025-26"})[0]["works_delayed"] <= demo.rows_for(T, S, {})[0]["works_delayed"]
+    # a filter the analysis cannot use changes nothing (contractor register has no FY field)
+    C = pack.templates["contractor.kpi_register"]
+    assert demo.rows_for(C, S, {"fy": "2025-26"}) == demo.rows_for(C, S, {})
