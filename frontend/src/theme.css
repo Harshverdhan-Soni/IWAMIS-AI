@@ -350,3 +350,7 @@ body.shrink .m-badge{display:none}
 .map-kv span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--wm-muted)}
 .map-kv b{color:var(--wm-ink);font-size:13px}
 .map-label{font-size:12px;font-weight:800;fill:#14202e;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;pointer-events:none;letter-spacing:.02em}
+.map-chip>button i.nf-dot{color:#c8962a!important;font-size:11px;margin-left:-2px}
+/* Sidebar still scrolls on short screens (wheel / touch), but without a visible scrollbar */
+.side-navbar{scrollbar-width:none;-ms-overflow-style:none}
+.side-navbar::-webkit-scrollbar{display:none;width:0;height:0}

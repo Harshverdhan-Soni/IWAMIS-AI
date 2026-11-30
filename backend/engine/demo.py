@@ -335,6 +335,17 @@ def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
             rows.append(row)
         return rows
     if "project_id" in cols:                 # same work → same title/division everywhere (Work Trace links)
+        if any(params.get(k) for k in ("asset_type", "district", "division")) or p.scope_level != "state":
+            use_asset = "asset_type" in t.filters
+            seen, kept = set(), []
+            for i, row in enumerate(rows):
+                pid = pick_work(row["project_id"] + 7 * i, p, params, use_asset)
+                while pid in seen and pid is not None:
+                    pid = pick_work(pid + 1, p, params, use_asset)
+                if pid is None:
+                    continue
+                seen.add(pid); row["project_id"] = pid; kept.append(row)
+            rows = kept
         for row in rows:
             w = work(row["project_id"])
             for c in ("project_title", "division_name"):
@@ -442,6 +453,33 @@ def work(pid: int) -> dict:
             "_commence": commence, "_elapsed": elapsed, "_r": r}
 
 
+_ASSET = {"road": "Road", "bridge": "Bridge", "building": "Building"}
+
+
+def _district_name(params: dict):
+    return dict(DISTRICTS).get(params.get("district")) if params.get("district") else None
+
+
+def _div_ok(div_id: int, p: Principal, params: dict) -> bool:
+    if p.scope_level != "state" and div_id not in p.scope_ids:
+        return False
+    if params.get("division") and div_id != params["division"]:
+        return False
+    dn = _district_name(params)
+    return not dn or REGION[div_id][0] == dn
+
+
+def pick_work(seed: int, p: Principal, params: dict, use_asset: bool = True):
+    """First sample work id from `seed` that satisfies the user's scope and the active filters
+    (division, district, asset type) — so filtered lists show only matching works."""
+    want = _ASSET.get(params.get("asset_type")) if use_asset else None
+    for pid in range(seed, seed + 4000):
+        d = DIVISIONS[pid % len(DIVISIONS)][0]
+        if _div_ok(d, p, params) and (not want or work(pid)["asset_type"] == want):
+            return pid
+    return None
+
+
 def _visible(w: dict, p: Principal) -> bool:
     return p.scope_level == "state" or w["division_id"] in p.scope_ids
 
@@ -537,14 +575,13 @@ MAP_N = {"execution.map_works": 160, "safety.map_accidents": 220, "quality.map_s
 def map_rows(t: Template, p: Principal, params: dict) -> list[dict]:
     from engine.domain import output_columns as _oc
     cols = _oc(t.sql)
-    divs = [d for d in DIV_CENTRE if p.scope_level == "state" or d in p.scope_ids]
-    if params.get("division"):
-        divs = [d for d in divs if d == params["division"]]
+    divs = [d for d in DIV_CENTRE if _div_ok(d, p, params)]
     if t.id == "snow.map_clearance":
         divs = [d for d in divs if d in SNOW_DIVS]
     if not divs:
-        return []
-    n = int(MAP_N.get(t.id, 100) * len(divs) / len(DIV_CENTRE) * (.4 if params.get("fy") or params.get("asset_type") else 1))
+        return []                     # e.g. a district that the chosen division does not cover
+    narrowed = params.get("fy") or (params.get("asset_type") and "asset_type" in t.filters)
+    n = int(MAP_N.get(t.id, 100) * len(divs) / len(DIV_CENTRE) * (.4 if narrowed else 1))
     out = []
     for i in range(max(3, n)):
         rr = _rng(t.id, "pt", i, tuple(divs), str(params.get("fy")), str(params.get("asset_type")))
@@ -554,7 +591,9 @@ def map_rows(t: Template, p: Principal, params: dict) -> list[dict]:
         row = {"lat": round(lat0 + rr.gauss(0, spread * .6), 5), "lng": round(lng0 + rr.gauss(0, spread), 5)}
         road = rr.choice(REGION[d][1]) + " Road"
         if t.id == "execution.map_works":
-            pid = next(x for x in range(1001 + rr.randint(0, 400), 9999) if DIVISIONS[x % len(DIVISIONS)][0] == d)
+            pid = pick_work(1001 + rr.randint(0, 400), p, {**params, "division": d}, True)
+            if pid is None:
+                continue
             w = work(pid)
             row.update(project_id=pid, project_title=w["project_title"], division_name=w["division_name"],
                        asset_type=w["asset_type"], progress_pct=w["progress_pct"])
@@ -564,7 +603,9 @@ def map_rows(t: Template, p: Principal, params: dict) -> list[dict]:
                        road_name=road, accident_date=_date(rr, back=700),
                        persons_killed=killed, persons_injured=rr.randint(0, 5) + killed)
         elif t.id == "quality.map_sites":
-            pid = next(x for x in range(1001 + rr.randint(0, 400), 9999) if DIVISIONS[x % len(DIVISIONS)][0] == d)
+            pid = pick_work(1001 + rr.randint(0, 400), p, {**params, "division": d}, True)
+            if pid is None:
+                continue
             row.update(project_id=pid, project_title=work(pid)["project_title"], inspection_date=_date(rr, back=600),
                        grade=rr.choices(GRADES, weights=[6, 3, 1])[0])
         elif t.id == "snow.map_clearance":

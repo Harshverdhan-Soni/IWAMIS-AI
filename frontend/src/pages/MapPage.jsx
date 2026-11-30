@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { api, fmt } from '../api.js'
 import MapView from '../components/MapView.jsx'
-import FilterBar, { qs } from '../components/FilterBar.jsx'
+import FilterBar, { qs, FILTER_NAMES } from '../components/FilterBar.jsx'
 import Download from '../components/Download.jsx'
 import { downloadCSV } from '../export.js'
 
@@ -48,6 +48,8 @@ export default function MapPage({ onTrace }) {
                       title={`${on[l.template] ? 'Hide' : 'Show'} ${l.name} · ${l.module_name}`}>
                 <i className="dot" style={{ background: l.color }} /><i className={l.icon} />{l.name}
                 <b>{d?.loading ? '…' : d?.error ? '!' : fmt(n ?? 0)}</b>
+                {d?.not_applied?.length > 0 && <i className="fas fa-circle-info nf-dot"
+                  title={`This layer has no ${d.not_applied.map((k) => FILTER_NAMES[k].toLowerCase()).join(' / ')} field, so that filter is not applied to it.`} />}
               </button>
               {n > 0 && <Download csv={() => downloadCSV(d.rows, d.labels, l.name + ' locations', { template: l.template, scope: d.scope })} />}
             </div>
@@ -74,6 +76,9 @@ export default function MapPage({ onTrace }) {
           </div>
         </div>
       </div>
+      {shown.some((l) => data[l.template]?.not_applied?.length) && <div className="sub" style={{ marginTop: 8 }}>
+        <i className="fas fa-circle-info" style={{ color: 'var(--wm-gold)' }} /> Layers marked ⓘ cannot use every chosen filter
+        (accidents, snow clearance and road cutting have no road / bridge / building field) and show all records in your scope for it.</div>}
       <div className="sub mt">Only records with valid coordinates inside Jammu &amp; Kashmir are plotted. Base map tiles are loaded by your browser; the data points come from IWAMS AI.</div>
     </>
   )

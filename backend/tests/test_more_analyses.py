@@ -64,3 +64,14 @@ def test_ordinary_analyses_keep_200_cap():
     from engine.sqlbuild import render
     _, b = render(pack.templates["execution.delayed_works_list"], S, {"limit": 5000})
     assert b["limit"] == 200
+
+
+def test_sample_data_honours_asset_and_district_filters():
+    T = pack.templates
+    pts = demo.rows_for(T["execution.map_works"], S, {"asset_type": "bridge"})
+    assert pts and {p["asset_type"] for p in pts} == {"Bridge"}
+    # Mechanical Division Jammu does not cover Anantnag district → nothing to show
+    assert demo.rows_for(T["execution.map_works"], S, {"division": 31, "district": 5}) == []
+    assert {p["division_name"] for p in demo.rows_for(T["execution.map_works"], S, {"district": 5})} == {"R&B Division Anantnag"}
+    for r in demo.rows_for(T["execution.delayed_works_list"], S, {"asset_type": "building"}):
+        assert demo.work(r["project_id"])["asset_type"] == "Building"
