@@ -147,5 +147,5 @@ def test_api_home_filters_trace(monkeypatch):
         assert m["layers"] == [] and c.get("/api/home", headers=acc).json()["map_available"] is False
         m = c.get("/api/map", headers=ee).json()
         assert {l["template"] for l in m["layers"]} >= {"safety.map_accidents", "execution.map_works"}
-        r = c.post("/api/templates/safety.map_accidents/run", json={"params": {"limit": 3000}}, headers=ee).json()
+        r = c.post("/api/templates/safety.map_accidents/run", json={"params": {"limit": 15000}}, headers=ee).json()
         assert r["rows"] and r["chart"]["type"] == "map"

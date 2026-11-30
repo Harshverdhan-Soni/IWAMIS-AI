@@ -151,12 +151,14 @@ Not added (needs confirmation first): QC Tier-1 / Tier-2 split (no tier column f
 ## GIS map (v13)
 
 `GIS Map` page (sidebar → Main). Layers are hidden map templates (`chart.type: map`), listed in
-`domain.yaml → map.layers`: geotagged works (latest `project_revision_history` lat/lng), road
+`domain.yaml → map.layers`: works (own coordinate from `project_revision_history` when valid — only 1 in
+the dump — otherwise the average of the work's QC inspection-photo coordinates; each point states its
+source), road
 accidents, quality-inspection sites (`quality_control_lat_lng`), snow-clearance photos and
 road-cutting permissions. Each layer runs only if the role can open its module, honours division
 scope and the common filters, and plots only coordinates that parse as numbers inside J&K
 (lat 32–37.5, lng 72.5–80.5) — the SQL tolerates text or numeric coordinate columns.
-Map layers may return up to 3,000 points (`MAP_LIMIT`); every other analysis keeps the 200-row cap.
+Map layers may return up to 15,000 points (`MAP_LIMIT`; drawn on a canvas); every other analysis keeps the 200-row cap.
 
 The map is drawn without a library: Web-Mercator tiles as images + an SVG point layer (drag, wheel
 zoom, hover tooltip, click for details → Work Trace). Base-map tiles come from `map.tile_url`

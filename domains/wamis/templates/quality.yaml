@@ -197,30 +197,34 @@ templates:
 
 
   - id: quality.map_sites
-    title: Map — quality inspection sites
+    title: Map — quality inspections (one point per inspection)
     hidden: true
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"
       district: "p.district = :district"
-      fy: "d.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND d.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      fy: "qd.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND qd.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
       asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
+    # One point per inspection = average of that inspection's photo coordinates inside J&K.
     sql: |
-      SELECT round(CASE WHEN ll.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(ll.lat::text)::numeric END, 6) AS lat, round(CASE WHEN ll.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(ll.lng::text)::numeric END, 6) AS lng,
-             p.project_id, p.project_title, d.inspection_date, coalesce(nullif(g.grading_name, 'NA'), '(ungraded)') AS grade
+      SELECT round(avg(CASE WHEN ll.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(ll.lat::text)::numeric END), 6) AS lat, round(avg(CASE WHEN ll.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(ll.lng::text)::numeric END), 6) AS lng,
+             p.project_id, p.project_title, qd.inspection_date,
+             coalesce(nullif(g.grading_name, 'NA'), '(ungraded)') AS grade, count(*) AS photo_points
       FROM jkpwd.quality_control_lat_lng ll
-      JOIN jkpwd.quality_control_details d ON d.quality_control_id = ll.quality_control_details
-      JOIN jkpwd.project p ON p.project_id = d.project_id
-      LEFT JOIN jkpwd.quality_grade_mst g ON g.grading_id = d.overall_grading
+      JOIN jkpwd.quality_control_details qd ON qd.quality_control_id = ll.quality_control_details
+      JOIN jkpwd.project p ON p.project_id = qd.project_id
+      LEFT JOIN jkpwd.quality_grade_mst g ON g.grading_id = qd.overall_grading
       WHERE CASE WHEN ll.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(ll.lat::text)::numeric END BETWEEN 32 AND 37.5 AND CASE WHEN ll.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(ll.lng::text)::numeric END BETWEEN 72.5 AND 80.5 {{scope}} {{filters}}
-      ORDER BY d.inspection_date DESC NULLS LAST
+      GROUP BY qd.quality_control_id, p.project_id, p.project_title, qd.inspection_date, g.grading_name
+      ORDER BY qd.inspection_date DESC NULLS LAST
       LIMIT :limit
     shape: table
-    default_limit: 2000
+    default_limit: 15000
     labels:
       lat: Latitude
       lng: Longitude
       project_title: Work
       inspection_date: Inspected on
       grade: Overall grade
+      photo_points: Photo points
     chart: {type: map, lat: lat, lng: lng, label: project_title}

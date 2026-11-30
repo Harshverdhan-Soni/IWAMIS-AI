@@ -118,8 +118,8 @@ map:
   center: [33.6, 75.0]
   zoom: 7
   layers:
-    - {template: execution.map_works, name: Geotagged works, color: "#0d2c5f", icon: fas fa-person-digging}
-    - {template: safety.map_accidents, name: Road accidents, color: "#b23a48", icon: fas fa-car-burst}
-    - {template: quality.map_sites, name: Quality inspection sites, color: "#c8962a", icon: fas fa-clipboard-check}
+    - {template: execution.map_works, name: Works, color: "#0d2c5f", icon: fas fa-person-digging, on: true}
+    - {template: safety.map_accidents, name: Road accidents, color: "#b23a48", icon: fas fa-car-burst, on: true}
+    - {template: quality.map_sites, name: Quality inspections, color: "#c8962a", icon: fas fa-clipboard-check, on: false}
     - {template: snow.map_clearance, name: Snow clearance, color: "#3d8b7a", icon: fas fa-snowplow}
     - {template: citizen.map_road_cutting, name: Road cutting, color: "#6b4fa0", icon: fas fa-road-barrier}

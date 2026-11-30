@@ -14,11 +14,11 @@ export default function MapPage({ onTrace }) {
   const [filters, setFilters] = useState({}); const [sel, setSel] = useState(null)
   const fkey = qs(filters)
 
-  useEffect(() => { api('/map').then((c) => { setCfg(c); setOn(Object.fromEntries(c.layers.map((l, i) => [l.template, i < 3]))) }).catch((e) => setErr(e.message)) }, [])
+  useEffect(() => { api('/map').then((c) => { setCfg(c); setOn(Object.fromEntries(c.layers.map((l, i) => [l.template, l.on ?? i < 2]))) }).catch((e) => setErr(e.message)) }, [])
   useEffect(() => {
     if (!cfg) return
     setSel(null)
-    const params = { ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '')), limit: 3000 }
+    const params = { ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '')), limit: 15000 }
     cfg.layers.forEach((l) => {
       setData((d) => ({ ...d, [l.template]: { ...(d[l.template] || {}), loading: true } }))
       api(`/templates/${l.template}/run`, { method: 'POST', body: { params } })

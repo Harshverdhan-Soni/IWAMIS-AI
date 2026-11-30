@@ -346,7 +346,7 @@ templates:
 
 
   - id: execution.map_works
-    title: Map — geotagged works
+    title: Map — works (located from recorded coordinates)
     hidden: true
     scope: {level: division, column: p.division}
     filters:
@@ -354,21 +354,30 @@ templates:
       district: "p.district = :district"
       fy: "p.aa_approval_date >= make_date(left(:fy, 4)::int, 4, 1) AND p.aa_approval_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
       asset_type: "(:asset_type = 'road' AND coalesce(p.infra_road, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(p.infra_bridge, 0) > 0) OR (:asset_type = 'building' AND coalesce(p.infra_building, 0) > 0)"
+    # Location: the work's own coordinate in project_revision_history when valid; otherwise the
+    # average of its QC inspection-photo coordinates (quality_control_lat_lng). Only points inside
+    # J&K are used. location_source says which, and on how many photo points it rests.
     sql: |
-      SELECT round(CASE WHEN h.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(h.lat::text)::numeric END, 6) AS lat, round(CASE WHEN h.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(h.lng::text)::numeric END, 6) AS lng,
-             p.project_id, p.project_title, d.division_name,
+      SELECT round(coalesce(rv.lat, qc.lat), 6) AS lat, round(coalesce(rv.lng, qc.lng), 6) AS lng,
+             p.project_id, p.project_title, dv.division_name,
              CASE WHEN coalesce(p.infra_bridge, 0) > 0 THEN 'Bridge' WHEN coalesce(p.infra_building, 0) > 0 THEN 'Building'
                   WHEN coalesce(p.infra_road, 0) > 0 THEN 'Road' ELSE 'Other' END AS asset_type,
-             round(coalesce(p.progress, 0)::numeric, 1) AS progress_pct
+             round(coalesce(p.progress, 0)::numeric, 1) AS progress_pct,
+             CASE WHEN rv.lat IS NOT NULL THEN 'Work coordinate (revision history)'
+                  ELSE 'Average of ' || qc.points || ' QC inspection photo point(s)' END AS location_source
       FROM jkpwd.project p
-      JOIN (SELECT hh.project_id, max(hh.id) AS last_id FROM jkpwd.project_revision_history hh
-            WHERE hh.lat IS NOT NULL GROUP BY hh.project_id) lr ON lr.project_id = p.project_id
-      JOIN jkpwd.project_revision_history h ON h.id = lr.last_id
-      LEFT JOIN jkpwd.division d ON d.division_id = p.division
-      WHERE CASE WHEN h.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(h.lat::text)::numeric END BETWEEN 32 AND 37.5 AND CASE WHEN h.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(h.lng::text)::numeric END BETWEEN 72.5 AND 80.5 {{scope}} {{filters}}
+      LEFT JOIN (SELECT hh.project_id, avg(CASE WHEN hh.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(hh.lat::text)::numeric END) AS lat, avg(CASE WHEN hh.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(hh.lng::text)::numeric END) AS lng
+                 FROM jkpwd.project_revision_history hh
+                 WHERE CASE WHEN hh.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(hh.lat::text)::numeric END BETWEEN 32 AND 37.5 AND CASE WHEN hh.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(hh.lng::text)::numeric END BETWEEN 72.5 AND 80.5 GROUP BY hh.project_id) rv ON rv.project_id = p.project_id
+      LEFT JOIN (SELECT qd.project_id, avg(CASE WHEN ll.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(ll.lat::text)::numeric END) AS lat, avg(CASE WHEN ll.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(ll.lng::text)::numeric END) AS lng, count(*) AS points
+                 FROM jkpwd.quality_control_lat_lng ll
+                 JOIN jkpwd.quality_control_details qd ON qd.quality_control_id = ll.quality_control_details
+                 WHERE CASE WHEN ll.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(ll.lat::text)::numeric END BETWEEN 32 AND 37.5 AND CASE WHEN ll.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(ll.lng::text)::numeric END BETWEEN 72.5 AND 80.5 GROUP BY qd.project_id) qc ON qc.project_id = p.project_id
+      LEFT JOIN jkpwd.division dv ON dv.division_id = p.division
+      WHERE coalesce(rv.lat, qc.lat) IS NOT NULL {{scope}} {{filters}}
       LIMIT :limit
     shape: table
-    default_limit: 2000
+    default_limit: 15000
     labels:
       lat: Latitude
       lng: Longitude
@@ -376,4 +385,5 @@ templates:
       division_name: Division
       asset_type: Asset type
       progress_pct: Physical progress (%)
+      location_source: Location from
     chart: {type: map, lat: lat, lng: lng, label: project_title}

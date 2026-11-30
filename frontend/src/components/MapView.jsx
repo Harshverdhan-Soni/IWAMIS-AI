@@ -34,7 +34,7 @@ export default function MapView({ layers = [], tileUrl = '', attribution = '', c
   }, [height])
 
   const pts = useMemo(() => layers.flatMap((L) => (L.rows || []).filter((r) => typeof r[L.chart.lat] === 'number' && typeof r[L.chart.lng] === 'number')
-    .map((r) => ({ L, r, lat: r[L.chart.lat], lng: r[L.chart.lng] }))), [layers])
+    .map((r) => { const [wx, wy] = project(r[L.chart.lat], r[L.chart.lng], 0); return { L, r, lat: r[L.chart.lat], lng: r[L.chart.lng], wx, wy } })), [layers])
 
   // fit to the data whenever the data set changes (filters, layers toggled)
   useEffect(() => {
@@ -87,14 +87,38 @@ export default function MapView({ layers = [], tileUrl = '', attribution = '', c
     const el = box.current; if (!el) return
     el.addEventListener('wheel', onWheel, { passive: false }); return () => el.removeEventListener('wheel', onWheel)
   })
-  const down = (e) => { if (e.button !== 0 || e.target.tagName === 'circle') return; /* clicks on points select them */ drag.current = { x: e.clientX, y: e.clientY, cx, cy, moved: false }; box.current.setPointerCapture?.(e.pointerId) }
+  const canvas = useRef(null)
+  const scale = 2 ** view.z
+  const nearest = (sx, sy) => {          // the point under the cursor (within its radius + 3 px)
+    let best = null, bd = Infinity
+    for (const p of pts) {
+      const dx = p.wx * scale - ox - sx, dy = p.wy * scale - oy - sy, d = dx * dx + dy * dy
+      if (d < bd) { bd = d; best = p }
+    }
+    return best && Math.sqrt(bd) <= radius(best) + 3 ? best : null
+  }
+  const local = (e) => { const b = box.current.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top] }
+  const down = (e) => {
+    if (e.button !== 0 || e.target.closest('.map-ctl')) return
+    drag.current = { x: e.clientX, y: e.clientY, cx, cy, moved: false }; box.current.setPointerCapture?.(e.pointerId)
+  }
+  const hoverRaf = useRef(0)
   const move = (e) => {
-    const d = drag.current; if (!d) return
+    const d = drag.current
+    if (!d) {                                   // hover tooltip (once per animation frame)
+      const [sx, sy] = local(e)
+      cancelAnimationFrame(hoverRaf.current)
+      hoverRaf.current = requestAnimationFrame(() => { const p = nearest(sx, sy); setTip(p ? { x: p.wx * scale - ox, y: p.wy * scale - oy, p } : null) })
+      return
+    }
     const dx = e.clientX - d.x, dy = e.clientY - d.y
-    if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true
+    if (Math.abs(dx) + Math.abs(dy) > 3) { d.moved = true; setTip(null) }
     const [lat, lng] = unproject(d.cx - dx, d.cy - dy, view.z); setView((v) => ({ ...v, lat, lng }))
   }
-  const up = () => { setTimeout(() => { drag.current = null }, 0) }
+  const up = (e) => {
+    const d = drag.current; drag.current = null
+    if (d && !d.moved && e) { const [sx, sy] = local(e); const p = nearest(sx, sy); if (p) onSelect?.(p) }
+  }
 
   // marker size: by the layer's size field (e.g. persons killed), 5–11 px
   const maxSize = useMemo(() => Object.fromEntries(layers.map((L) => [L.template,
@@ -102,21 +126,33 @@ export default function MapView({ layers = [], tileUrl = '', attribution = '', c
   const k = view.z >= 10 ? 1.25 : view.z >= 8 ? 1 : 0.85        // a little larger when zoomed in
   const radius = (p) => k * (p.L.chart.size ? 4 + 5 * Math.sqrt((Number(p.r[p.L.chart.size]) || 0) / maxSize[p.L.template]) : 4.5)
 
+  useEffect(() => {
+    const c = canvas.current; if (!c) return
+    const dpr = window.devicePixelRatio || 1
+    c.width = size.w * dpr; c.height = height * dpr; c.style.width = size.w + 'px'; c.style.height = height + 'px'
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, size.w, height)
+    let sel = null
+    for (const p of pts) {
+      const x = p.wx * scale - ox, y = p.wy * scale - oy
+      if (x < -20 || y < -20 || x > size.w + 20 || y > height + 20) continue
+      if (selected && selected.r === p.r) { sel = { p, x, y }; continue }
+      g.beginPath(); g.arc(x, y, radius(p), 0, 2 * Math.PI)
+      g.fillStyle = p.L.color; g.globalAlpha = 0.82; g.fill(); g.globalAlpha = 1
+      g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke()
+    }
+    if (sel) {                                   // selected point on top, gold ring
+      g.beginPath(); g.arc(sel.x, sel.y, radius(sel.p) + 3, 0, 2 * Math.PI)
+      g.fillStyle = sel.p.L.color; g.fill(); g.lineWidth = 3; g.strokeStyle = '#c8962a'; g.stroke()
+    }
+  })
+
   return (
     <div className={`map-box${baseDown || !tileUrl ? ' no-base' : ''}`} ref={box} style={{ height }}
-         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { up(); setTip(null) }}>
+         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { drag.current = null; setTip(null) }}>
       {!baseDown && tiles.map((t) => <img key={t.key} className="map-tile" src={t.src} alt="" draggable={false} referrerPolicy="strict-origin-when-cross-origin" style={{ left: t.left, top: t.top }}
                              onError={(e) => { e.currentTarget.style.visibility = 'hidden'; setTileErr((n) => n + 1) }} onLoad={() => setTileOk((n) => n + 1)} />)}
-      <svg className="map-svg" width={size.w} height={height} role="img" aria-label="Map of points">
-        {pts.map((p, i) => {
-          const [x, y] = toScreen(p.lat, p.lng)
-          if (x < -20 || y < -20 || x > size.w + 20 || y > height + 20) return null
-          const sel = selected && selected.r === p.r
-          return <circle key={i} cx={x} cy={y} r={radius(p) + (sel ? 3 : 0)} fill={p.L.color} fillOpacity={sel ? 1 : 0.82}
-                         stroke={sel ? '#c8962a' : '#fff'} strokeWidth={sel ? 3 : 1.5} style={{ cursor: 'pointer' }}
-                         onPointerEnter={() => setTip({ x, y, p })} onPointerLeave={() => setTip(null)}
-                         onClick={(e) => { e.stopPropagation(); if (!drag.current?.moved) onSelect?.(p) }} />
-        })}
+      <canvas ref={canvas} className="map-svg" role="img" aria-label="Map of points" style={{ cursor: tip ? 'pointer' : undefined }} />
+      <svg className="map-svg" width={size.w} height={height} aria-hidden="true" style={{ pointerEvents: 'none' }}>
         {(baseDown || !tileUrl) && divLabels.map((d) => { const [x, y] = toScreen(d.lat, d.lng)
           return <text key={d.name} x={x} y={y - 16} textAnchor="middle" className="map-label">{d.name}</text> })}
       </svg>

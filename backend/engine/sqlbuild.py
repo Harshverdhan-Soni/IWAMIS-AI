@@ -10,7 +10,7 @@ from engine.auth.rbac import Principal, scope_clause
 from engine.domain import PLACEHOLDER_RE, Template
 
 MAX_LIMIT = 200
-MAP_LIMIT = 3000          # map layers plot points (coordinates only), so a larger cap applies
+MAP_LIMIT = 15000         # map layers plot points (coordinates only), so a larger cap applies
 FY_RE = re.compile(r"^(20\d{2})-(\d{2})$")
 ASSET_TYPES = ("road", "bridge", "building")
 ID_FILTERS = ("division", "district", "scheme", "road_category", "contractor_class", "project")

@@ -660,7 +660,8 @@ def map_rows(t: Template, p: Principal, params: dict) -> list[dict]:
                 continue
             w = work(pid)
             row.update(project_id=pid, project_title=w["project_title"], division_name=w["division_name"],
-                       asset_type=w["asset_type"], progress_pct=w["progress_pct"])
+                       asset_type=w["asset_type"], progress_pct=w["progress_pct"],
+                       location_source=f"Average of {rr.randint(1, 9)} QC inspection photo point(s)")
         elif t.id == "safety.map_accidents":
             killed = rr.choices([0, 1, 2, 3], weights=[62, 26, 9, 3])[0]
             row.update(place=f"{road.split('–')[0]} {rr.choice(['chowk', 'bridge', 'bend', 'crossing', 'market'])}",
@@ -671,7 +672,7 @@ def map_rows(t: Template, p: Principal, params: dict) -> list[dict]:
             if pid is None:
                 continue
             row.update(project_id=pid, project_title=work(pid)["project_title"], inspection_date=_date(rr, back=600),
-                       grade=rr.choices(GRADES, weights=[6, 3, 1])[0])
+                       grade=rr.choices(GRADES, weights=[6, 3, 1])[0], photo_points=rr.randint(1, 6))
         elif t.id == "snow.map_clearance":
             y = rr.choice([2024, 2025]); m = rr.choice([12, 1, 2, 3])
             row.update(road_name=road,

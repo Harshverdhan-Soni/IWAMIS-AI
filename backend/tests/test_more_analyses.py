@@ -52,7 +52,7 @@ def test_map_layers_valid_scoped_and_capped():
         t = pack.templates[lay["template"]]
         assert t.hidden and t.chart["type"] == "map"
         sql, b = render(t, ee, {"limit": 99999})
-        assert b["limit"] == 3000 and b["_scope_ids"] == [12]
+        assert b["limit"] == 15000 and b["_scope_ids"] == [12]
         assert "BETWEEN 32 AND 37.5" in sql                     # only coordinates inside J&K are plotted
     pts = demo.rows_for(pack.templates["safety.map_accidents"], ee, {})
     assert pts and all(32 < p["lat"] < 37.5 and 72.5 < p["lng"] < 80.5 for p in pts)
