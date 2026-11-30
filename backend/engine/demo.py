@@ -198,6 +198,8 @@ def _split_parts(row: dict, r: random.Random) -> dict:
 def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
     if t.group:
         return trace_rows(t, p, params)
+    if (t.chart or {}).get("type") == "map":
+        return map_rows(t, p, params)
     key = (t.id, p.scope_level, tuple(sorted(p.scope_ids)), tuple(sorted((k, str(v)) for k, v in params.items())))
     r = _rng(*key)
     scale = _scale(p, params)
@@ -390,6 +392,10 @@ def entity_values() -> dict:
 
 
 # ── Work Trace (demo) ───────────────────────────────────────────────
+REGION = {12: ("Jammu", ["Akhnoor–Pargwal", "Jammu–Purmandal"]), 14: ("Kathua", ["Kathua–Basohli"]),
+          15: ("Udhampur", ["Udhampur–Ramnagar", "Batote–Doda"]), 21: ("Srinagar", ["Bandipora–Gurez"]),
+          22: ("Anantnag", ["Anantnag–Bihara", "Pahalgam–Aru"]), 23: ("Baramulla", ["Sopore–Kupwara"]),
+          24: ("Rajouri", ["Rajouri–Thanamandi"]), 31: ("Jammu", ["Jammu–Purmandal"])}
 _HINTS: dict = {}
 _PACK_TEMPLATES: dict = {}
 
@@ -407,10 +413,7 @@ def work(pid: int) -> dict:
     """One coherent sample work per id (title, division, district, scheme, dates, amounts)."""
     r = _rng("work", pid)
     div = DIVISIONS[pid % len(DIVISIONS)]
-    region = {12: ("Jammu", ["Akhnoor–Pargwal", "Jammu–Purmandal"]), 14: ("Kathua", ["Kathua–Basohli"]),
-              15: ("Udhampur", ["Udhampur–Ramnagar", "Batote–Doda"]), 21: ("Srinagar", ["Bandipora–Gurez"]),
-              22: ("Anantnag", ["Anantnag–Bihara", "Pahalgam–Aru"]), 23: ("Baramulla", ["Sopore–Kupwara"]),
-              24: ("Rajouri", ["Rajouri–Thanamandi"]), 31: ("Jammu", ["Jammu–Purmandal"])}[div[0]]
+    region = REGION[div[0]]
     kind = r.choices(["Road", "Bridge", "Building"], weights=[6, 2, 2])[0]
     title = (f"Improvement & upgradation of {r.choice(region[1])} road" if kind == "Road" else
              f"Construction of bridge over {r.choice(RIVERS)} at {r.choice(PLACES)}" if kind == "Bridge" else
@@ -519,3 +522,58 @@ def trace_rows(t: Template, p: Principal, params: dict) -> list[dict]:
                  "maintenance_cost": round(w["aa_amount"] * .02, 2), "maintenance_expenditure": round(w["aa_amount"] * .02 * r.uniform(.6, 1.0), 2),
                  "routine_inspections": r.randint(1, 4)} for k in range(r.randint(1, 3))]
     return []
+
+
+# ── GIS map (demo) ─────────────────────────────────────────────────
+# Sample points scattered around each division's headquarters town (real town
+# coordinates); snow reports only in divisions that clear snow.
+DIV_CENTRE = {12: (32.73, 74.86), 14: (32.37, 75.52), 15: (32.92, 75.14), 21: (34.08, 74.80),
+              22: (33.73, 75.15), 23: (34.20, 74.34), 24: (33.38, 74.31), 31: (32.70, 74.90)}
+SNOW_DIVS = {15, 21, 22, 23, 24}
+MAP_N = {"execution.map_works": 160, "safety.map_accidents": 220, "quality.map_sites": 130,
+         "snow.map_clearance": 110, "citizen.map_road_cutting": 70}
+
+
+def map_rows(t: Template, p: Principal, params: dict) -> list[dict]:
+    from engine.domain import output_columns as _oc
+    cols = _oc(t.sql)
+    divs = [d for d in DIV_CENTRE if p.scope_level == "state" or d in p.scope_ids]
+    if params.get("division"):
+        divs = [d for d in divs if d == params["division"]]
+    if t.id == "snow.map_clearance":
+        divs = [d for d in divs if d in SNOW_DIVS]
+    if not divs:
+        return []
+    n = int(MAP_N.get(t.id, 100) * len(divs) / len(DIV_CENTRE) * (.4 if params.get("fy") or params.get("asset_type") else 1))
+    out = []
+    for i in range(max(3, n)):
+        rr = _rng(t.id, "pt", i, tuple(divs), str(params.get("fy")), str(params.get("asset_type")))
+        d = divs[i % len(divs)]
+        lat0, lng0 = DIV_CENTRE[d]
+        spread = .35 if d in SNOW_DIVS else .22
+        row = {"lat": round(lat0 + rr.gauss(0, spread * .6), 5), "lng": round(lng0 + rr.gauss(0, spread), 5)}
+        road = rr.choice(REGION[d][1]) + " Road"
+        if t.id == "execution.map_works":
+            pid = next(x for x in range(1001 + rr.randint(0, 400), 9999) if DIVISIONS[x % len(DIVISIONS)][0] == d)
+            w = work(pid)
+            row.update(project_id=pid, project_title=w["project_title"], division_name=w["division_name"],
+                       asset_type=w["asset_type"], progress_pct=w["progress_pct"])
+        elif t.id == "safety.map_accidents":
+            killed = rr.choices([0, 1, 2, 3], weights=[62, 26, 9, 3])[0]
+            row.update(place=f"{road.split('–')[0]} {rr.choice(['chowk', 'bridge', 'bend', 'crossing', 'market'])}",
+                       road_name=road, accident_date=_date(rr, back=700),
+                       persons_killed=killed, persons_injured=rr.randint(0, 5) + killed)
+        elif t.id == "quality.map_sites":
+            pid = next(x for x in range(1001 + rr.randint(0, 400), 9999) if DIVISIONS[x % len(DIVISIONS)][0] == d)
+            row.update(project_id=pid, project_title=work(pid)["project_title"], inspection_date=_date(rr, back=600),
+                       grade=rr.choices(GRADES, weights=[6, 3, 1])[0])
+        elif t.id == "snow.map_clearance":
+            y = rr.choice([2024, 2025]); m = rr.choice([12, 1, 2, 3])
+            row.update(road_name=road,
+                       clearance_date=date(y if m == 12 else y, m, rr.randint(1, 28)).isoformat(),
+                       length_km=round(rr.uniform(.5, 14), 2))
+        elif t.id == "citizen.map_road_cutting":
+            row.update(road_name=road, utility=rr.choice(UTILITIES),
+                       status=rr.choices(["Approved", "Pending"], weights=[7, 3])[0], applied_on=_date(rr, back=500))
+        out.append({c: row.get(c) for c in cols})
+    return out

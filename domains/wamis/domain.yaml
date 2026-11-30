@@ -107,3 +107,19 @@ trace:
   search: [execution.trace_search, billing.trace_search]
   sections: [tendering.trace_tenders, execution.trace_eot, execution.trace_site_inspections,
              quality.trace_inspections, billing.trace_bills, maintenance.trace_maintenance]
+
+# GIS map: layers of points that carry coordinates in the dump. Each layer runs
+# only if the role can open its module; points honour division scope + filters.
+# tile_url: base map tiles fetched by the user's browser (set "" for no base map,
+# or point to a department tile server). Data points never leave the server.
+map:
+  tile_url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+  attribution: "© OpenStreetMap contributors"
+  center: [33.6, 75.0]
+  zoom: 7
+  layers:
+    - {template: execution.map_works, name: Geotagged works, color: "#0d2c5f", icon: fas fa-person-digging}
+    - {template: safety.map_accidents, name: Road accidents, color: "#b23a48", icon: fas fa-car-burst}
+    - {template: quality.map_sites, name: Quality inspection sites, color: "#c8962a", icon: fas fa-clipboard-check}
+    - {template: snow.map_clearance, name: Snow clearance, color: "#3d8b7a", icon: fas fa-snowplow}
+    - {template: citizen.map_road_cutting, name: Road cutting, color: "#6b4fa0", icon: fas fa-road-barrier}

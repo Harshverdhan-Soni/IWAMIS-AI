@@ -154,3 +154,34 @@ templates:
       approved: Valuation issued
     answer: "Of building-valuation requests, {awaiting_je} await JE processing, {awaiting_aee} are with the AEE, {awaiting_ee_approval} await EE approval and {approved} have been issued."
     chart: {type: segments, parts: [awaiting_je, awaiting_aee, awaiting_ee_approval, approved]}
+
+
+  - id: citizen.map_road_cutting
+    title: Map — road cutting permissions
+    hidden: true
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+      district: "r.district_id = :district"
+      fy: "rc.date_of_application >= make_date(left(:fy, 4)::int, 4, 1) AND rc.date_of_application < make_date(left(:fy, 4)::int + 1, 4, 1)"
+    sql: |
+      SELECT round(CASE WHEN rc.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(rc.lat::text)::numeric END, 6) AS lat, round(CASE WHEN rc.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(rc.lng::text)::numeric END, 6) AS lng,
+             r.road_name, coalesce(uc.utility_category_name, '(unspecified)') AS utility,
+             CASE WHEN rc.approval_date IS NOT NULL THEN 'Approved' ELSE 'Pending' END AS status,
+             rc.date_of_application AS applied_on
+      FROM jkpwd.road_cutting rc
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = rc.infrastructure_road_id
+      LEFT JOIN jkpwd.road_cutting_utility_category uc ON uc.utility_category_id = rc.utility_category
+      WHERE CASE WHEN rc.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(rc.lat::text)::numeric END BETWEEN 32 AND 37.5 AND CASE WHEN rc.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(rc.lng::text)::numeric END BETWEEN 72.5 AND 80.5 {{scope}} {{filters}}
+      ORDER BY rc.date_of_application DESC NULLS LAST
+      LIMIT :limit
+    shape: table
+    default_limit: 2000
+    labels:
+      lat: Latitude
+      lng: Longitude
+      road_name: Road
+      utility: Utility
+      status: Status
+      applied_on: Applied on
+    chart: {type: map, lat: lat, lng: lng, label: utility}

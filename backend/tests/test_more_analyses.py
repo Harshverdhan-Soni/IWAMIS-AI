@@ -42,3 +42,25 @@ def test_new_charts_are_featured_on_their_modules():
     feat = {t.id for t in pack.templates.values() if t.featured}
     assert {"contractor.validity_buckets", "quality.by_asset_type", "safety.audits_by_asset",
             "billing.bill_desk_delay", "maintenance.dlp_status", "maintenance.length_by_fy"} <= feat
+
+
+# ── GIS map ─────────────────────────────────────────────────────────
+def test_map_layers_valid_scoped_and_capped():
+    from engine.sqlbuild import render
+    ee = Principal("e", "ee", "divisions", (12,))
+    for lay in pack.domain["map"]["layers"]:
+        t = pack.templates[lay["template"]]
+        assert t.hidden and t.chart["type"] == "map"
+        sql, b = render(t, ee, {"limit": 99999})
+        assert b["limit"] == 3000 and b["_scope_ids"] == [12]
+        assert "BETWEEN 32 AND 37.5" in sql                     # only coordinates inside J&K are plotted
+    pts = demo.rows_for(pack.templates["safety.map_accidents"], ee, {})
+    assert pts and all(32 < p["lat"] < 37.5 and 72.5 < p["lng"] < 80.5 for p in pts)
+    assert demo.rows_for(pack.templates["snow.map_clearance"], ee, {}) == []    # Jammu South clears no snow
+    assert len(demo.rows_for(pack.templates["safety.map_accidents"], S, {})) > len(pts)
+
+
+def test_ordinary_analyses_keep_200_cap():
+    from engine.sqlbuild import render
+    _, b = render(pack.templates["execution.delayed_works_list"], S, {"limit": 5000})
+    assert b["limit"] == 200

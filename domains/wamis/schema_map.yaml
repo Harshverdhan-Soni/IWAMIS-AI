@@ -29,6 +29,8 @@ allowed_tables:
   - jkpwd.project_stages
   - jkpwd.project_extend_time_request
   - jkpwd.project_inspection
+  - jkpwd.project_revision_history
+  - jkpwd.quality_control_lat_lng
   - jkpwd.project_component_progress
   - jkpwd.stages
   - jkpwd.finance_scheme

@@ -259,7 +259,28 @@ async def home(p: Principal = Depends(current_user)):
             budget = None
     await log_action(p.username, p.role, "Home dashboard", "Query", "Completed")
     return {"headline": tiles, "badges": badges, "budget": budget, "scope": scope_label(p, {}),
-            "trace_available": wtrace.available(pack, p)}
+            "trace_available": wtrace.available(pack, p), "map_available": bool(_map_layers(p))}
+
+
+# ── GIS map ─────────────────────────────────────────────────────────
+def _map_layers(p: Principal) -> list:
+    mods = set(allowed_modules(pack.roles, pack.enabled_modules, p.role))
+    out = []
+    for lay in (pack.domain.get("map") or {}).get("layers", []):
+        t = pack.templates[lay["template"]]
+        if t.module in mods:
+            m = pack.module(t.module) or {}
+            out.append({**lay, "module": t.module, "module_name": m.get("menu_label") or m.get("name"),
+                        "filters": sorted(t.filters), "labels": t.labels, "chart": t.chart})
+    return out
+
+
+@router.get("/map")
+async def map_config(p: Principal = Depends(current_user)):
+    cfg = pack.domain.get("map") or {}
+    return {"tile_url": cfg.get("tile_url", ""), "attribution": cfg.get("attribution", ""),
+            "center": cfg.get("center", [33.6, 75.0]), "zoom": cfg.get("zoom", 7), "layers": _map_layers(p),
+            "scope": scope_label(p, {})}
 
 
 # ── Work Trace ──────────────────────────────────────────────────────

@@ -10,6 +10,7 @@ from engine.auth.rbac import Principal, scope_clause
 from engine.domain import PLACEHOLDER_RE, Template
 
 MAX_LIMIT = 200
+MAP_LIMIT = 3000          # map layers plot points (coordinates only), so a larger cap applies
 FY_RE = re.compile(r"^(20\d{2})-(\d{2})$")
 ASSET_TYPES = ("road", "bridge", "building")
 ID_FILTERS = ("division", "district", "scheme", "road_category", "contractor_class", "project")
@@ -73,5 +74,6 @@ def render(t: Template, p: Principal, params: dict | None = None) -> tuple[str, 
             bound[name] = params[name]
     if ":limit" in sql:
         lim = params.get("limit") or t.default_limit
-        bound["limit"] = max(1, min(int(lim), MAX_LIMIT))
+        cap = MAP_LIMIT if (t.chart or {}).get("type") == "map" else MAX_LIMIT
+        bound["limit"] = max(1, min(int(lim), cap))
     return sql, bound

@@ -4,7 +4,7 @@ import React from 'react'
 // divider, Cinzel department), section headings, Font Awesome menu items.
 const badgeText = (n) => (n > 9999 ? `${Math.round(n / 1000)}k` : n.toLocaleString('en-IN'))
 
-export default function Sidebar({ domain, modules, active, onOpen, badges = {}, traceAvailable = false }) {
+export default function Sidebar({ domain, modules, active, onOpen, badges = {}, traceAvailable = false, mapAvailable = false }) {
   const t = domain?.theme || {}
   const allowed = new Set(modules.map((m) => m.id))
   const later = (domain?.modules || []).filter((m) => !m.enabled)
@@ -20,6 +20,7 @@ export default function Sidebar({ domain, modules, active, onOpen, badges = {}, 
       <h5 className="sidenav-heading">Main</h5>
       <ul className="side-menu">
         <li><a className={active === 'home' ? 'active' : ''} onClick={() => onOpen('home')}><i className="fas fa-home" />Home</a></li>
+        {mapAvailable && <li><a className={active === 'map' ? 'active' : ''} onClick={() => onOpen('map')}><i className="fas fa-map-location-dot" />GIS Map</a></li>}
         {traceAvailable && <li><a className={active === 'trace' ? 'active' : ''} onClick={() => onOpen('trace')}><i className="fas fa-route" />Work Trace</a></li>}
       </ul>
       <h5 className="sidenav-heading">Modules</h5>

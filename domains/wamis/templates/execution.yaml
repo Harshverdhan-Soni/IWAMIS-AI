@@ -341,3 +341,37 @@ templates:
       routine_inspection_type: Inspection type
       overall_grade_type: Overall grade
       overall_progress: Progress recorded (%)
+
+
+  - id: execution.map_works
+    title: Map — geotagged works
+    hidden: true
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+      district: "p.district = :district"
+      fy: "p.aa_approval_date >= make_date(left(:fy, 4)::int, 4, 1) AND p.aa_approval_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+    sql: |
+      SELECT round(CASE WHEN h.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(h.lat::text)::numeric END, 6) AS lat, round(CASE WHEN h.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(h.lng::text)::numeric END, 6) AS lng,
+             p.project_id, p.project_title, d.division_name,
+             CASE WHEN p.infra_bridge IS NOT NULL THEN 'Bridge' WHEN p.infra_building IS NOT NULL THEN 'Building'
+                  WHEN p.infra_road IS NOT NULL THEN 'Road' ELSE 'Other' END AS asset_type,
+             round(coalesce(p.progress, 0)::numeric, 1) AS progress_pct
+      FROM jkpwd.project p
+      JOIN (SELECT hh.project_id, max(hh.id) AS last_id FROM jkpwd.project_revision_history hh
+            WHERE hh.lat IS NOT NULL GROUP BY hh.project_id) lr ON lr.project_id = p.project_id
+      JOIN jkpwd.project_revision_history h ON h.id = lr.last_id
+      LEFT JOIN jkpwd.division d ON d.division_id = p.division
+      WHERE CASE WHEN h.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(h.lat::text)::numeric END BETWEEN 32 AND 37.5 AND CASE WHEN h.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(h.lng::text)::numeric END BETWEEN 72.5 AND 80.5 {{scope}} {{filters}}
+      LIMIT :limit
+    shape: table
+    default_limit: 2000
+    labels:
+      lat: Latitude
+      lng: Longitude
+      project_title: Work
+      division_name: Division
+      asset_type: Asset type
+      progress_pct: Physical progress (%)
+    chart: {type: map, lat: lat, lng: lng, label: project_title}

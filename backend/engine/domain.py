@@ -122,6 +122,12 @@ def validate_chart(t: Template) -> list[str]:
         if c.get("value") not in cols:
             errs.append(f"chart value '{c.get('value')}' not an output column")
         return errs
+    if kind == "map":           # points on the GIS map
+        if t.shape != "table":
+            return ["map chart needs a table template"]
+        cols = output_columns(t.sql)
+        return [f"map chart {k} '{c.get(k)}' not an output column" for k in ("lat", "lng", "label") if c.get(k) not in cols] + \
+               ([f"map chart size '{c['size']}' not an output column"] if c.get("size") and c["size"] not in cols else [])
     if kind == "columns":       # grouped vertical bars, 2–3 series sharing one unit (e.g. budget vs spend)
         if t.shape != "table":
             return ["columns chart needs a table template"]
@@ -263,6 +269,10 @@ def load_domain(domain_dir: str | Path) -> DomainPack:
             fields = b.get("fields") or ((tpl.chart or {}).get("parts") or [])[:-1]
             if not fields or any(f not in tpl.labels for f in fields):
                 problems.append(f"badges.{mod}: {tpl.id} needs fields or a stage bar")
+    for i, lay in enumerate((domain.get("map") or {}).get("layers", [])):
+        tpl = templates.get(lay.get("template"))
+        if not tpl or (tpl.chart or {}).get("type") != "map":
+            problems.append(f"map.layers[{i}]: {lay.get('template')} missing or not a map template")
     tr = domain.get("trace") or {}
     for key in ("overview", "search", "sections"):
         for tid in tr.get(key, []):

@@ -142,3 +142,10 @@ def test_api_home_filters_trace(monkeypatch):
         assert t["overview"]["project_id"] == pid and len(t["sections"]) == 6
         assert c.get(f"/api/trace/{_pid_in(21)}", headers=ee).status_code == 404
         assert c.get(f"/api/trace/{pid}").status_code == 401
+
+        m = c.get("/api/map", headers=acc).json()                        # accounts: none of the map modules
+        assert m["layers"] == [] and c.get("/api/home", headers=acc).json()["map_available"] is False
+        m = c.get("/api/map", headers=ee).json()
+        assert {l["template"] for l in m["layers"]} >= {"safety.map_accidents", "execution.map_works"}
+        r = c.post("/api/templates/safety.map_accidents/run", json={"params": {"limit": 3000}}, headers=ee).json()
+        assert r["rows"] and r["chart"]["type"] == "map"

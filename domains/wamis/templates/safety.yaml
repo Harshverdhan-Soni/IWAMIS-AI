@@ -216,3 +216,34 @@ templates:
       atr_pending: ATR pending
     chart: {type: columns, x: asset_type, series: [atr_submitted, atr_pending]}
     featured: true
+
+
+  - id: safety.map_accidents
+    title: Map — road accidents
+    hidden: true
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+      district: "r.district_id = :district"
+      fy: "x.accident_date >= make_date(left(:fy, 4)::int, 4, 1) AND x.accident_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+    sql: |
+      SELECT round(CASE WHEN x.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(x.lat::text)::numeric END, 6) AS lat, round(CASE WHEN x.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(x.lng::text)::numeric END, 6) AS lng,
+             coalesce(x.place_name, x.landmark, 'Accident') AS place, r.road_name, x.accident_date,
+             coalesce(x.person_killed, 0) AS persons_killed,
+             coalesce(x.person_grievously_injured, 0) + coalesce(x.person_minor_injured, 0) AS persons_injured
+      FROM jkpwd.road_accident x
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = x.infrastructure_road_id
+      WHERE CASE WHEN x.lat::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(x.lat::text)::numeric END BETWEEN 32 AND 37.5 AND CASE WHEN x.lng::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(x.lng::text)::numeric END BETWEEN 72.5 AND 80.5 {{scope}} {{filters}}
+      ORDER BY x.accident_date DESC NULLS LAST
+      LIMIT :limit
+    shape: table
+    default_limit: 2000
+    labels:
+      lat: Latitude
+      lng: Longitude
+      place: Place
+      road_name: Road
+      accident_date: Date
+      persons_killed: Killed
+      persons_injured: Injured
+    chart: {type: map, lat: lat, lng: lng, label: place, size: persons_killed}

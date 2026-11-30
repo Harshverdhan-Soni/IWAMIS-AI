@@ -131,3 +131,20 @@ Added after comparing with the live JKPWD dashboards.
 | Maintenance | Completed works by DLP status (within / ended / not recorded — TBC); road length under maintenance by financial year | project.maintenance_end_date, maintenance_history.length_of_road |
 
 Not added (needs confirmation first): QC Tier-1 / Tier-2 split (no tier column found in the dump).
+
+## GIS map (v13)
+
+`GIS Map` page (sidebar → Main). Layers are hidden map templates (`chart.type: map`), listed in
+`domain.yaml → map.layers`: geotagged works (latest `project_revision_history` lat/lng), road
+accidents, quality-inspection sites (`quality_control_lat_lng`), snow-clearance photos and
+road-cutting permissions. Each layer runs only if the role can open its module, honours division
+scope and the common filters, and plots only coordinates that parse as numbers inside J&K
+(lat 32–37.5, lng 72.5–80.5) — the SQL tolerates text or numeric coordinate columns.
+Map layers may return up to 3,000 points (`MAP_LIMIT`); every other analysis keeps the 200-row cap.
+
+The map is drawn without a library: Web-Mercator tiles as images + an SVG point layer (drag, wheel
+zoom, hover tooltip, click for details → Work Trace). Base-map tiles come from `map.tile_url`
+(OpenStreetMap by default, with attribution) and are fetched **by the user's browser**; only tile
+coordinates leave the browser, never IWAMS data. If tiles are unreachable the points still plot on
+a grid, labelled by division. For heavy or offline use, point `tile_url` at a department tile
+server (or set it to "" for no base map). Point details download as Excel/CSV per layer.

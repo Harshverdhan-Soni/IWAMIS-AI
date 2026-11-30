@@ -105,3 +105,30 @@ templates:
         decline: "Snow-clearance workload is projected to fall {abs_change_pct}% vs {basis} (to {next_6_total}); use the lean months to service machinery."
         stable: "Snow-clearance workload is projected to stay broadly steady ({change_pct}% vs {basis})."
         seasonal: "Peak clearance month expected: {peak_month} — plan machinery and manpower for it."
+
+
+  - id: snow.map_clearance
+    title: Map — snow clearance reports
+    hidden: true
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+      district: "r.district_id = :district"
+      fy: "c.clearance_date >= make_date(left(:fy, 4)::int, 4, 1) AND c.clearance_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+    sql: |
+      SELECT round(CASE WHEN c.photo_latitude::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(c.photo_latitude::text)::numeric END, 6) AS lat, round(CASE WHEN c.photo_longitude::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(c.photo_longitude::text)::numeric END, 6) AS lng,
+             r.road_name, c.clearance_date, round(coalesce(c.length_of_clearance, 0)::numeric, 2) AS length_km
+      FROM jkpwd.snow_clearance_tracking c
+      JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = c.road_id
+      WHERE CASE WHEN c.photo_latitude::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(c.photo_latitude::text)::numeric END BETWEEN 32 AND 37.5 AND CASE WHEN c.photo_longitude::text ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' THEN trim(c.photo_longitude::text)::numeric END BETWEEN 72.5 AND 80.5 {{scope}} {{filters}}
+      ORDER BY c.clearance_date DESC NULLS LAST
+      LIMIT :limit
+    shape: table
+    default_limit: 2000
+    labels:
+      lat: Latitude
+      lng: Longitude
+      road_name: Road
+      clearance_date: Cleared on
+      length_km: Length cleared (km)
+    chart: {type: map, lat: lat, lng: lng, label: road_name, size: length_km}

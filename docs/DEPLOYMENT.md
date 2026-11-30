@@ -75,3 +75,9 @@ just less conversational.
 ```bash
 docker compose -p iwamis down            # keeps the iwamis_pgdata volume
 ```
+
+## GIS map base layer
+The map's base tiles are loaded by each user's browser from `map.tile_url` in
+`domains/wamis/domain.yaml` (default: OpenStreetMap). Browsers on a network without internet will
+see the points on a plain grid. OpenStreetMap's public tile servers are for light use only — for
+production, host a tile server inside the department network and set `tile_url` to it.

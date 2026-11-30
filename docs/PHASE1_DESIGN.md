@@ -131,6 +131,7 @@ _PPT features:_ Physical work progress; apply/verify/approve EOT; work accomplis
 | Work Trace — find a work | table | — | `p.division` |
 | Extensions of time | table | — | `p.division` |
 | Site inspections and progress | table | — | `p.division` |
+| Map — geotagged works | table | — | `p.division` |
 
 ### 07 Quality Control
 
@@ -145,6 +146,7 @@ _PPT features:_ 2-tier quality check, quality grading, inspection reports
 | Quality inspections | table | — | `p.division` |
 | QC stage reviews — JE → AEE → EE → SQCC action | **KPI tiles** | stage bar | `p.division` |
 | Quality inspections by asset type and grade | table | — ★ | `p.division` |
+| Map — quality inspection sites | table | — | `p.division` |
 
 ### 08 Billing and Accounting
 
@@ -197,6 +199,7 @@ _PPT features:_ Audit facility qualitatively estimates safety parameters; issues
 | Road accidents per month | table | trend line ★ + 6-month forecast | `r.division_id` |
 | Safety audits — planned vs audited | **KPI tiles** | — | `coalesce(r.division_id, b.division_id, g.division_id)` |
 | Safety audits and ATR status by asset type | table | — ★ | `coalesce(r.division_id, b.division_id, g.division_id)` |
+| Map — road accidents | table | — | `r.division_id` |
 
 ### 11 Snow Clearance
 
@@ -208,6 +211,7 @@ _PPT features:_ Snow clearance planning and tracking on roads
 | Clearance plans — cleared vs pending | **KPI tiles** | stage bar | `r.division_id` |
 | Length cleared by road | table | ranked bars ★ | `r.division_id` |
 | Snow-clearance length per month | table | trend line ★ + 6-month forecast | `r.division_id` |
+| Map — snow clearance reports | table | — | `r.division_id` |
 
 ### 12 Citizen's Charter
 
@@ -221,6 +225,7 @@ _PPT features:_ Grievances, road-cut permission, building valuation — tracked 
 | Road-cutting permissions — stage (inspection → verification → approval) | **KPI tiles** | stage bar | `r.division_id` |
 | Road-cutting applications by utility | table | ranked bars ★ | `r.division_id` |
 | Building-valuation requests — stage (JE → AEE → EE → approved) | **KPI tiles** | stage bar | `b.division` |
+| Map — road cutting permissions | table | — | `r.division_id` |
 
 ### Cross-module digests (IWAMS Sahayak quick questions)
 
