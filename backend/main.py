@@ -1,4 +1,4 @@
-# backend/main.py — IWAMIS-AI API gateway
+# backend/main.py — IWAMS AI API gateway (repo: IWAMIS-AI)
 import logging
 
 from fastapi import FastAPI
@@ -12,7 +12,7 @@ from engine.db import create_state_tables, data_engine, ping, state_engine
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("iwamis")
 
-app = FastAPI(title="IWAMIS-AI", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app = FastAPI(title="IWAMS AI", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.include_router(router)
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()],
                    allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])

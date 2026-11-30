@@ -232,6 +232,11 @@ def load_domain(domain_dir: str | Path) -> DomainPack:
         if r.get("scope_level") not in ("state", "divisions"):
             problems.append(f"role {rid}: scope_level must be state|divisions")
 
+    for m in modules:
+        for sg in m.get("suggestions") or []:
+            if not (isinstance(sg, dict) and sg.get("label") and sg.get("q")):
+                problems.append(f"module {m['id']}: suggestion needs label and q")
+
     for dname, dg in (domain.get("digests") or {}).items():
         for tid in dg.get("templates", []):
             if tid not in templates:

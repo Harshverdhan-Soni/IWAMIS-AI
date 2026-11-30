@@ -4,10 +4,10 @@
 #  (backend/engine) never names a WAMIS table, role or module.
 # ============================================================
 id: wamis
-name: IWAMIS-AI
+name: IWAMS AI                       # product name shown to users
 long_name: Integrated Works and Accounts Management System — AI Assistant
 department: Public Works Department (J&K PWD data, IWAMS product line)
-data_source_label: WAMIS            # used in AF-11 verification notes
+data_source_label: IWAMS            # used in AF-11 verification notes
 
 # Data snapshot notice shown in the UI until a live sync exists.
 # The dump's internal DB name is jkpwd_2025_12_31 (file dated 2026-05-08):
@@ -26,13 +26,13 @@ theme:                               # mirrors WAMIS common/css/wamis-redesign.c
   muted: "#6b7a8c"
   line: "#e6eaf0"
   bg: "#f4f6fa"
-  brand: "IWAMIS"                    # sidebar brand, like "IWAMS <gold>Assam</gold>"
+  brand: "IWAMS"                     # sidebar brand, like "IWAMS <gold>Assam</gold>"
   brand_gold: "AI"
   dept: "Public Works Department"    # Cinzel gold headline (wm-dept)
   dept_sub: "J&K PWD data · IWAMS"   # wm-dept-sub
   logo: "/iwams.png"                 # copied from IWAMS WebContent/assests/iwams.png
-  copilot_name: "WAMIS Copilot"      # same name/launcher as the WAMIS app header panel
-  copilot_launcher: "WAMIS AI"
+  assistant_name: "IWAMS Sahayak"    # AI assistant panel title
+  assistant_launcher: "IWAMS AI"     # header button that opens the assistant
 
 verification:
   # digit runs preceded by these prefixes are record ids, not figures
@@ -42,7 +42,7 @@ verification:
 
 narration:
   system_prompt: |
-    You are IWAMIS-AI, a decision-support assistant for Public Works Department officers.
+    You are IWAMS Sahayak, a decision-support assistant for Public Works Department officers.
     RULES (never violate):
     1. Use ONLY the computed data block you are given. Never invent names, works or figures.
     2. Every number you write must appear exactly as written in the data block.
@@ -54,7 +54,7 @@ narration:
 
 # Cross-module digests: one question → several templates (each still RBAC-
 # checked; templates the user cannot access are skipped). Used by the
-# Copilot quick chip "Pending approvals".
+# assistant quick chip "Pending approvals".
 digests:
   pending_approvals:
     title: Pending approvals across modules
@@ -63,3 +63,10 @@ digests:
     unless_terms: [eot, running_bill, bill_box, aa, ts, tender, contractor, maintenance, road_cutting, building_valuation, atr, snow_clearance, apr]
     templates: [proposal.approval_stage, execution.eot_pipeline, billing.ra_bill_pipeline, billing.bill_box_pipeline,
                 maintenance.evaluation_pipeline, citizen.road_cutting_pipeline, citizen.valuation_pipeline]
+
+# Suggested questions on the dashboard (module pages use modules.yaml → suggestions).
+home_suggestions:
+  - {label: Pending approvals, q: "What are my pending approvals?"}
+  - {label: Delayed works, q: "Which works are delayed?"}
+  - {label: Delay risk, q: "Which works are at risk of delay?"}
+  - {label: Forecast billing, q: "Forecast RA bill value for the next 6 months"}

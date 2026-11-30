@@ -96,7 +96,7 @@ export default function ModulePage({ module, onAsk }) {
           <div className="btns">
             {analyses.map((t) => <button key={t.id} className={`btn btn-outline${sel === t.id ? ' on' : ''}`} onClick={() => run(t)}>
               {t.chart && <i className={t.chart.type === 'line' ? 'fas fa-chart-line' : 'fas fa-chart-bar'} style={{ marginRight: 6, opacity: .7 }} />}{t.title}</button>)}
-            <button className="btn btn-primary" onClick={onAsk}><i className="fas fa-wand-magic-sparkles" /> Ask the Copilot</button>
+            <button className="btn btn-primary" onClick={onAsk}><i className="fas fa-wand-magic-sparkles" /> Ask IWAMS Sahayak</button>
           </div>
           {result && <div className="mt">
             {result.loading ? <div className="empty">Running…</div> : result.error ? <div className="err">{result.error}</div> : (

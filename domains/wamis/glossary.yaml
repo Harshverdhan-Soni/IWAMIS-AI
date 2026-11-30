@@ -215,7 +215,7 @@ terms:
     status: confirmed
 
   snow_clearance:
-    synonyms: [snow, snow clearance, snow cleared, snowfall, clearing snow, snow cutter]
+    synonyms: [snow, snow clearance, snow cleared, snowfall, clearing snow, snow cutter, clearance plan, clearance]
     definition: jkpwd.snow_clearance_planning (assigned) and jkpwd.snow_clearance_tracking (cleared, length, times).
     unit: TBC          # length_of_clearance — km or m
     status: TBC

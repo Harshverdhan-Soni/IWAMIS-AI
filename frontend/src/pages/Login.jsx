@@ -14,7 +14,7 @@ export default function Login({ domain, onLogin }) {
       <div className="login-card">
         <div className="login-side">
           <img className="wm-brand-logo" src={t.logo || '/iwams.png'} alt="IWAMS" />
-          <div className="wm-brand">{t.brand || 'IWAMIS'} <span className="wm-brand-gold">{t.brand_gold || 'AI'}</span></div>
+          <div className="wm-brand">{t.brand || 'IWAMS'} <span className="wm-brand-gold">{t.brand_gold || 'AI'}</span></div>
           <div className="wm-divider" />
           <span className="wm-dept">{t.dept}</span>
           <span className="wm-dept-sub">{t.dept_sub}</span>

@@ -17,7 +17,7 @@ export default function Dashboard({ modules, onOpen }) {
   return (
     <>
       <h1 className="page-title">Dashboard</h1>
-      <div className="sub">Modules available to your role. Open a module for its analytics, or ask the WAMIS Copilot.</div>
+      <div className="sub">Modules available to your role. Open a module for its analytics, or ask IWAMS Sahayak.</div>
       {fcTemplates.length > 0 && <div className="card" style={{ marginBottom: 14 }}>
         <div className="card-header"><i className="fas fa-wand-magic-sparkles" />Outlook — next 6 months <span className="sub" style={{ margin: '0 0 0 auto', fontWeight: 500 }}>next 6 months vs same months last year · computed from history · click to open</span>
           <Download csv={() => downloadCSV(fcTemplates.filter((t) => outlook[t.id]?.ok).map((t) => { const m = outlook[t.id].metrics; return {

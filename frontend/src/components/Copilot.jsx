@@ -5,15 +5,9 @@ import { ChartFor, ForecastChart } from './Charts.jsx'
 import Download from './Download.jsx'
 import { downloadCSV, downloadPNG, downloadSVG, downloadChat, forecastRows, digestRows, kpiRows, stageRows, specFor } from '../export.js'
 
-// Same structure and class names as the WAMIS Copilot rail (layout/HomeLayout.jsp:
-// #wamisAiPanel / .wai-*), now wired to the IWAMIS-AI backend.
-const QUICK = [
-  ['Pending approvals', 'What are my pending approvals?'],
-  ['Delayed works', 'Which works are delayed?'],
-  ['Expiring contractors', 'Contractors whose enlistment is expiring'],
-  ['Forecast billing', 'Forecast RA bill value for the next 6 months'],
-  ['Delay risk', 'Which works are at risk of delay?'],
-]
+// IWAMS Sahayak — docked assistant rail (same structure/classes as the WAMIS app
+// panel: #wamisAiPanel / .wai-*). Suggested questions follow the module the user
+// is in (modules.yaml → suggestions; dashboard → domain.yaml home_suggestions).
 
 function Badge({ v }) {
   if (!v) return null
@@ -43,7 +37,7 @@ function BotMsg({ r, ask }) {
     <div className="wai-msg bot">
       {r.answer}
       {r.shape === 'table' && r.rows?.length > 0 && r.chart && <div style={{ marginTop: 8 }}><ChartFor chart={r.chart} rows={r.rows} labels={r.labels} compactRows /></div>}
-      {r.shape === 'table' && r.rows?.length > 0 && <DataTable rows={r.rows} labels={r.labels} compact />}
+      {r.shape === 'table' && r.rows?.length > 0 && <DataTable rows={r.rows} labels={r.labels} compact prefer={r.chart?.value} />}
       {r.shape === 'scalar' && r.chart?.type === 'segments' && <div style={{ marginTop: 8 }}><ChartFor chart={r.chart} rows={r.rows} labels={r.labels} compactRows /></div>}
       {r.shape === 'forecast' && r.forecast?.ok && <div style={{ marginTop: 8 }}><ForecastChart f={r.forecast} height={170} historyMonths={12} /></div>}
       {r.shape === 'digest' && r.parts?.map((p) => (
@@ -61,7 +55,7 @@ function BotMsg({ r, ask }) {
   )
 }
 
-export default function Copilot({ open, onClose, module, moduleName, name = 'WAMIS Copilot', user }) {
+export default function Copilot({ open, onClose, module, moduleName, moduleSummary, suggestions = [], name = 'IWAMS Sahayak', user }) {
   const [msgs, setMsgs] = useState([])
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
@@ -86,13 +80,18 @@ export default function Copilot({ open, onClose, module, moduleName, name = 'WAM
         <button className="wai-x" type="button" onClick={onClose} aria-label="Close" style={msgs.length ? { marginLeft: 6 } : {}}><i className="fas fa-xmark" /></button>
       </div>
       <div className="wai-body" ref={body}>
-        <div className="wai-msg bot"><b>Namaskar</b>{'\n'}Ask me about {moduleName ? <b>{moduleName}</b> : 'any of your modules'} — works, proposals, tenders, bills, quality or contractors. Every figure I give is computed from the data, never guessed.</div>
+        <div className="wai-msg bot"><b>Namaskar</b>{'\n'}{moduleName
+          ? <>You are in <b>{moduleName}</b>. Ask me about {moduleSummary ? moduleSummary.replace(/\.$/, '').toLowerCase() : 'this module'} — or try a suggestion below.</>
+          : <>Ask me about any of your modules — works, proposals, tenders, bills, quality, safety or citizen services.</>} Every figure I give is computed from the data, never guessed.</div>
         {msgs.map((m, i) => m.me ? <div key={i} className="wai-msg me">{m.text}</div> : <BotMsg key={i} r={m.r} ask={ask} />)}
         {busy && <div className="wai-msg bot"><span className="typing"><span /><span /><span /></span></div>}
       </div>
-      <div className="wai-quick">{QUICK.map(([l, t]) => <button key={l} className="wai-chip" type="button" onClick={() => ask(t)}>{l}</button>)}</div>
+      {suggestions.length > 0 && <div className="wai-quick">
+        <div className="wai-quick-h"><i className="fas fa-lightbulb" /> Suggested{moduleName ? ` for ${moduleName}` : ''}</div>
+        {suggestions.map((sg) => <button key={sg.label} className="wai-chip" type="button" title={sg.q} onClick={() => ask(sg.q)}>{sg.label}</button>)}
+      </div>}
       <div className="wai-input">
-        <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask()} placeholder="Ask WAMIS…" maxLength={500} />
+        <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask()} placeholder={moduleName ? `Ask about ${moduleName}…` : "Ask IWAMS Sahayak…"} maxLength={500} />
         <button type="button" onClick={() => ask()} disabled={busy} aria-label="Send"><i className="fas fa-paper-plane" /></button>
       </div>
     </aside>

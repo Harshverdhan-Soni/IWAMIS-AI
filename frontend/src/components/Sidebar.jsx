@@ -10,7 +10,7 @@ export default function Sidebar({ domain, modules, active, onOpen }) {
     <nav className="side-navbar">
       <div className="sidenav-header">
         <img className="wm-brand-logo" src={t.logo || '/iwams.png'} alt="IWAMS" />
-        <div className="wm-brand">{t.brand || 'IWAMIS'} <span className="wm-brand-gold">{t.brand_gold || 'AI'}</span></div>
+        <div className="wm-brand">{t.brand || 'IWAMS'} <span className="wm-brand-gold">{t.brand_gold || 'AI'}</span></div>
         <div className="wm-divider" aria-hidden="true" />
         <span className="wm-dept">{t.dept}</span>
         <span className="wm-dept-sub">{t.dept_sub}</span>
@@ -35,7 +35,7 @@ export default function Sidebar({ domain, modules, active, onOpen }) {
           ))}
         </ul>
       </>}
-      <div className="s-foot">C-DAC · IWAMIS-AI v0.1</div>
+      <div className="s-foot">C-DAC · {domain?.name || 'IWAMS AI'} v0.1</div>
     </nav>
   )
 }

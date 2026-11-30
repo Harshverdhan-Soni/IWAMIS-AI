@@ -31,11 +31,11 @@ Source of truth: IWAMS project `WebContent/common/css/wamis-redesign.css` (final
 |---|---|---|
 | Palette | navy `#0d2c5f`, gold `#c8962a`, ink `#14202e`, bg `#f4f6fa` | same tokens |
 | Fonts | Plus Jakarta Sans; Cinzel (department); Montserrat (sub-line) | same |
-| Sidebar | navy gradient, logo, "IWAMS <gold>Assam</gold>", gold divider, Cinzel gold department, gold active bar | same; brand "IWAMIS <gold>AI</gold>"; later-phase modules shown greyed |
+| Sidebar | navy gradient, logo, "IWAMS <gold>Assam</gold>", gold divider, Cinzel gold department, gold active bar | same; brand "IWAMS <gold>AI</gold>"; later-phase modules shown greyed |
 | Header | navy gradient, 2px gold rule, toggle, identity, gold-outline **WAMIS AI** launcher | same |
 | KPI tiles | gradient tiles: navy / gold / teal / emerald / terracotta + watermark icon | same palette, tone chosen by meaning (pending → terracotta, done → emerald, amounts → gold) |
 | Tables | uppercase navy headers, striped, hover tint | same |
-| AI | **WAMIS Copilot** docked right rail (placeholder replies) | same rail design, answering from IWAMIS-AI's own data (verified answers, tables, digests) |
+| AI | **WAMIS Copilot** docked right rail (placeholder replies) | same rail design as **IWAMS Sahayak** (opened by the **IWAMS AI** button), answering from IWAMS AI's own data with module-wise suggested questions |
 
 **No connection to the live IWAMS application.** IWAMIS-AI is a standalone app: it only *looks* like
 WAMIS and reads the J&K PWD **dump** (offline snapshot) or generated **demo** data. The Copilot inside the
@@ -199,7 +199,7 @@ _PPT features:_ Grievances, road-cut permission, building valuation — tracked 
 | Road-cutting applications by utility | table | ranked bars ★ | `r.division_id` |
 | Building-valuation requests — stage (JE → AEE → EE → approved) | **KPI tiles** | stage bar | `b.division` |
 
-### Cross-module digests (Copilot quick chips)
+### Cross-module digests (IWAMS Sahayak quick questions)
 
 - **Pending approvals across modules** — runs `proposal.approval_stage`, `execution.eot_pipeline`, `billing.ra_bill_pipeline`, `billing.bill_box_pipeline`, `maintenance.evaluation_pipeline`, `citizen.road_cutting_pipeline`, `citizen.valuation_pipeline`; templates outside the user's modules are skipped.
 

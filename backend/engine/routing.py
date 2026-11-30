@@ -9,13 +9,16 @@ from dataclasses import dataclass
 
 from engine.domain import DomainPack, Template
 
-LIST_WORDS = ("which", "list", "show", "name the", "top", "worst", "highest", "lowest", "most", "recent")
+LIST_WORDS = ("which", "whose", "list", "show", "name the", "top", "worst", "highest", "lowest", "most", "recent")
+BREAKDOWN_RE = re.compile(r"\b(by|wise|distribution|breakdown|split|per)\b", re.I)
+STAGE_RE = re.compile(r"\b(stage|stages|status|pending)\b", re.I)
 COUNT_WORDS = ("how many", "number of", "count", "total", "how much", "summary", "overview")
 DEFINE_RE = re.compile(r"^\s*(what is|what's|what does|define|meaning of|explain the term)\b", re.I)
 
 
 def _has(phrase: str, q: str) -> bool:
-    return re.search(r"(?<![a-z0-9])" + re.escape(phrase.lower()) + r"(?![a-z0-9])", q) is not None
+    """Whole-phrase match, tolerant of simple plurals (opening/openings, grade/grades)."""
+    return re.search(r"(?<![a-z0-9])" + re.escape(phrase.lower()) + r"(?:s|es)?(?![a-z0-9])", q) is not None
 
 
 @dataclass
@@ -40,6 +43,8 @@ def rank(pack: DomainPack, question: str, allowed_modules: list[str],
     terms = set(matched_terms(pack, ql))
     wants_list = any(_has(w, ql) for w in LIST_WORDS)
     wants_count = any(_has(w, ql) for w in COUNT_WORDS)
+    wants_breakdown = bool(BREAKDOWN_RE.search(ql)) and not wants_count
+    wants_stage = bool(STAGE_RE.search(ql))
     cands = []
     for t in pack.templates.values():
         if t.module not in allowed_modules:
@@ -59,9 +64,13 @@ def rank(pack: DomainPack, question: str, allowed_modules: list[str],
             score += 5
         if t.shape == "table" and wants_list:
             score += 2
+        if wants_breakdown and t.shape == "table" and not (t.chart or {}).get("type") == "line":
+            score += 2                                   # "by scheme", "class wise", "grade distribution"
+        if wants_stage and (t.chart or {}).get("type") == "segments":
+            score += 2                                   # "stage", "pending", "status" → workflow stage bar
         if t.shape == "scalar" and wants_count:
             score += 2
-        elif t.shape == "scalar" and not wants_list:
+        elif t.shape == "scalar" and not wants_list and not wants_breakdown:
             score += 1
         cands.append(Candidate(t, score, term_hits))
     cands.sort(key=lambda c: (-c.score, c.template.id))

@@ -6,6 +6,7 @@ import ModulePage from './pages/ModulePage.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import Header from './components/Header.jsx'
 import Copilot from './components/Copilot.jsx'
+import { setBrand } from './export.js'
 
 export default function App() {
   const [domain, setDomain] = useState(null)
@@ -14,7 +15,11 @@ export default function App() {
   const [active, setActive] = useState('home')
   const [aiOpen, setAiOpen] = useState(false)
 
-  useEffect(() => { api('/domain').then(setDomain).catch(() => {}) }, [])
+  useEffect(() => { api('/domain').then((d) => {
+    setDomain(d)
+    setBrand({ product: d.name, assistant: d.theme?.assistant_name, file: (d.theme?.brand || 'iwams').toLowerCase() })
+    if (d.name) document.title = d.name
+  }).catch(() => {}) }, [])
   useEffect(() => { if (hasToken()) api('/me').then(setUser).catch(() => setToken('')) }, [])
   useEffect(() => { if (user) api('/modules').then(setModules) }, [user])
   useEffect(() => { document.body.classList.toggle('wai-open', aiOpen) }, [aiOpen])
@@ -42,7 +47,9 @@ export default function App() {
         </main>
       </div>
       <Copilot open={aiOpen} onClose={() => setAiOpen(false)} module={mod?.id} moduleName={mod?.name}
-               name={domain?.theme?.copilot_name} user={user} />
+               moduleSummary={mod?.summary}
+               suggestions={mod ? (mod.suggestions || []) : (domain?.home_suggestions || [])}
+               name={domain?.theme?.assistant_name || 'IWAMS Sahayak'} user={user} />
     </>
   )
 }

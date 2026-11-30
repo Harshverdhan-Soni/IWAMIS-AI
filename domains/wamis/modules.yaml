@@ -3,6 +3,7 @@
 #  product presentation). phase: 1 = built now, 1b = next, later = out of scope for now.
 #  Only modules with enabled: true are served by the API.
 #  menu_label + icon mirror the WAMIS app sidebar (Font Awesome 5 classes).
+#  suggestions: quick questions IWAMS Sahayak offers while the user is in that module.
 # ============================================================
 modules:
   - id: hr
@@ -13,6 +14,13 @@ modules:
     phase: 1
     enabled: true
     summary: Workforce strength — sanctioned vs posted, designation mix, transfers, promotions, APR progress. Aggregates only (no personal data).
+    suggestions:
+      - {label: "Staff strength", q: "How many employees are in service?"}
+      - {label: "Vacant posts", q: "Which offices have the most vacant posts?"}
+      - {label: "By designation", q: "Employees by designation"}
+      - {label: "APR status", q: "APR status for the latest year"}
+      - {label: "Forecast transfers", q: "Forecast transfer orders"}
+
 
   - id: contractor
     code: "02"
@@ -22,6 +30,12 @@ modules:
     phase: 1
     enabled: true
     summary: Enlisted contractors, class/category, validity and blacklisting.
+    suggestions:
+      - {label: "Contractor summary", q: "How many contractors are registered?"}
+      - {label: "Expiring enlistment", q: "Contractors whose enlistment is expiring"}
+      - {label: "By class", q: "Contractors by class"}
+      - {label: "By department", q: "Department wise contractors"}
+
 
   - id: infrastructure
     code: "03"
@@ -31,6 +45,12 @@ modules:
     phase: 1
     enabled: true
     summary: Asset register — roads, bridges, buildings — with condition indicators.
+    suggestions:
+      - {label: "Asset summary", q: "Asset summary of roads, bridges and buildings"}
+      - {label: "Poor roads", q: "Roads in poor condition with low PCI"}
+      - {label: "Network by division", q: "Road network by division"}
+      - {label: "Roads by category", q: "Roads by category"}
+
 
   - id: proposal
     code: "04"
@@ -40,6 +60,12 @@ modules:
     phase: 1
     enabled: true
     summary: Proposals, Administrative Approval (AA) and Technical Sanction (TS).
+    suggestions:
+      - {label: "AA / TS pipeline", q: "Proposal pipeline AA and TS"}
+      - {label: "Awaiting TS", q: "Works awaiting technical sanction"}
+      - {label: "By scheme", q: "Sanctioned amount by scheme"}
+      - {label: "Forecast AA", q: "Forecast administrative approvals"}
+
 
   - id: tendering
     code: "05"
@@ -49,6 +75,12 @@ modules:
     phase: 1
     enabled: true
     summary: Tenders, estimated vs allotted cost, contracts awarded.
+    suggestions:
+      - {label: "Tender summary", q: "How many tenders and their value?"}
+      - {label: "Bid openings", q: "Upcoming bid openings"}
+      - {label: "Contracts awarded", q: "Contracts awarded"}
+      - {label: "Forecast tenders", q: "Forecast tenders floated"}
+
 
   - id: execution
     code: "06"
@@ -58,6 +90,13 @@ modules:
     phase: 1
     enabled: true
     summary: Physical progress, delays, Extension of Time (EOT).
+    suggestions:
+      - {label: "Delayed works", q: "Which works are delayed?"}
+      - {label: "Delay risk", q: "Which works are at risk of delay?"}
+      - {label: "EOT pending", q: "EOT requests pending verification"}
+      - {label: "Progress by division", q: "Progress by division"}
+      - {label: "Forecast EOT", q: "Forecast EOT requests"}
+
 
   - id: quality
     code: "07"
@@ -67,6 +106,12 @@ modules:
     phase: 1
     enabled: true
     summary: Quality inspections, overall grading, test reports.
+    suggestions:
+      - {label: "Inspection summary", q: "Quality inspection summary"}
+      - {label: "Grade distribution", q: "Quality grade distribution"}
+      - {label: "Recent inspections", q: "Most recent inspections"}
+      - {label: "Forecast inspections", q: "Forecast quality inspections"}
+
 
   - id: billing
     code: "08"
@@ -76,6 +121,12 @@ modules:
     phase: 1
     enabled: true
     summary: Running/final bills, bill box, passed amounts, scheme allocations.
+    suggestions:
+      - {label: "Pending bills", q: "Pending bills"}
+      - {label: "Bill box stage", q: "Bill box processing stage"}
+      - {label: "Top billed works", q: "Works with the highest billed value"}
+      - {label: "Forecast billing", q: "Forecast RA bill value"}
+
 
   - id: maintenance
     code: "09"
@@ -85,6 +136,13 @@ modules:
     icon: "fas fa-wrench"
     phase: 1
     enabled: true
+    suggestions:
+      - {label: "Maintenance summary", q: "Maintenance summary"}
+      - {label: "Evaluation pending", q: "Maintenance evaluation pending"}
+      - {label: "Evaluation marks", q: "Average evaluation marks"}
+      - {label: "Top expenditure", q: "Works with highest maintenance expenditure"}
+      - {label: "Forecast evaluations", q: "Forecast maintenance evaluations"}
+
 
   - id: safety
     code: "10"
@@ -94,6 +152,13 @@ modules:
     icon: "fas fa-sign"
     phase: 1
     enabled: true
+    suggestions:
+      - {label: "Accidents", q: "How many accidents and fatalities?"}
+      - {label: "Black spots", q: "Accident black spot roads"}
+      - {label: "ATR pending", q: "Safety issues awaiting ATR"}
+      - {label: "Audit grades", q: "Safety audit grades"}
+      - {label: "Forecast accidents", q: "Forecast road accidents"}
+
 
   - id: snow
     code: "11"
@@ -103,6 +168,12 @@ modules:
     icon: "fas fa-snowplow"
     phase: 1
     enabled: true
+    suggestions:
+      - {label: "Snow summary", q: "Snow clearance summary"}
+      - {label: "Plans pending", q: "Clearance plans pending"}
+      - {label: "By road", q: "Length cleared by road"}
+      - {label: "Forecast snow", q: "Forecast snow clearance"}
+
 
   - id: citizen
     code: "12"
@@ -112,3 +183,9 @@ modules:
     icon: "fas fa-hands-helping"
     phase: 1
     enabled: true
+    suggestions:
+      - {label: "Grievance summary", q: "Grievance summary"}
+      - {label: "By type", q: "Grievances by type"}
+      - {label: "Road cutting pending", q: "Road cutting permissions pending"}
+      - {label: "Valuation pending", q: "Building valuation requests pending"}
+      - {label: "Forecast grievances", q: "Forecast citizen grievances"}

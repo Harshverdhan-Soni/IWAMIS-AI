@@ -3,6 +3,10 @@
 // export is recorded in the audit log via /api/audit/export.
 import { api } from './api.js'
 
+// Brand names come from the domain pack (set once by App)
+let BRAND = { product: 'IWAMS AI', assistant: 'IWAMS Sahayak', file: 'iwams' }
+export const setBrand = (b) => { BRAND = { ...BRAND, ...b } }
+
 const NAVY = '#0d2c5f', GOLD = '#c8962a', INK = '#14202e', MUTED = '#6b7a8c', LINE = '#e6eaf0'
 const RAMP = ['#b9c8e3', '#7a96c6', '#3d6199', '#0d2c5f']
 
@@ -53,7 +57,7 @@ export function toCSV(rows, labels) {
 }
 export function downloadCSV(rows, labels, name, meta = {}) {
   const csv = '﻿' + toCSV(rows, labels)             // BOM → Excel reads UTF-8 correctly
-  saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `iwamis_${slug(name)}_${stamp()}.csv`)
+  saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${BRAND.file}_${slug(name)}_${stamp()}.csv`)
   audit('csv', { name, ...meta })
 }
 
@@ -79,7 +83,7 @@ function frame(title, sub, w, h, body) {
 <text x="20" y="32" font-size="16" font-weight="700" fill="${INK}">${esc(title)}</text>
 <text x="20" y="52" font-size="11.5" fill="${MUTED}">${esc(sub)}</text>
 ${body}
-<text x="${w - 20}" y="${h - 12}" font-size="10" fill="${MUTED}" text-anchor="end">IWAMIS-AI · computed from data · ${esc(new Date().toLocaleString('en-IN'))}</text>
+<text x="${w - 20}" y="${h - 12}" font-size="10" fill="${MUTED}" text-anchor="end">${esc(BRAND.product)} · computed from data · ${esc(new Date().toLocaleString('en-IN'))}</text>
 </svg>`
 }
 
@@ -168,7 +172,7 @@ export function chartSVG(spec, title, sub) {
 
 export function downloadSVG(spec, title, sub, meta = {}) {
   const svg = chartSVG(spec, title, sub); if (!svg) return
-  saveBlob(new Blob([svg], { type: 'image/svg+xml' }), `iwamis_${slug(title)}_${stamp()}.svg`)
+  saveBlob(new Blob([svg], { type: 'image/svg+xml' }), `${BRAND.file}_${slug(title)}_${stamp()}.svg`)
   audit('svg', { name: title, ...meta })
 }
 
@@ -178,7 +182,7 @@ export function downloadPNG(spec, title, sub, meta = {}) {
   img.onload = () => {
     const s = 2, c = document.createElement('canvas'); c.width = img.width * s; c.height = img.height * s
     const ctx = c.getContext('2d'); ctx.scale(s, s); ctx.drawImage(img, 0, 0)
-    c.toBlob((b) => b && saveBlob(b, `iwamis_${slug(title)}_${stamp()}.png`), 'image/png')
+    c.toBlob((b) => b && saveBlob(b, `${BRAND.file}_${slug(title)}_${stamp()}.png`), 'image/png')
   }
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
   audit('png', { name: title, ...meta })
@@ -217,9 +221,9 @@ export function downloadChat(msgs, user) {
     }
     const v = r.verification?.status === 'verified' ? 'Figures verified against the data'
       : r.verification?.status === 'flagged' ? 'AI text withheld — computed figures shown' : r.verification ? 'Computed from the data' : ''
-    return `<div class="a"><b>WAMIS Copilot</b>${r.title ? ` · ${esc(r.title)}` : ''}<p>${esc(r.answer || '').replace(/\n/g, '<br>')}</p>${extra}${v ? `<div class="v">${esc(v)}${r.scope ? ' · ' + esc(r.scope) : ''}</div>` : ''}</div>`
+    return `<div class="a"><b>${esc(BRAND.assistant)}</b>${r.title ? ` · ${esc(r.title)}` : ''}<p>${esc(r.answer || '').replace(/\n/g, '<br>')}</p>${extra}${v ? `<div class="v">${esc(v)}${r.scope ? ' · ' + esc(r.scope) : ''}</div>` : ''}</div>`
   }).join('\n')
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>IWAMIS-AI chat ${stamp()}</title><style>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(BRAND.assistant)} chat ${stamp()}</title><style>
 body{font-family:Segoe UI,Roboto,Arial,sans-serif;color:${INK};max-width:960px;margin:24px auto;padding:0 16px}
 header{border-bottom:3px solid ${GOLD};padding-bottom:10px;margin-bottom:16px} header h1{margin:0;font-size:20px;color:${NAVY}}
 header div{color:${MUTED};font-size:12.5px;margin-top:4px}
@@ -228,8 +232,8 @@ table{border-collapse:collapse;width:100%;font-size:12.5px;margin:10px 0} th{bac
 th,td{border-bottom:1px solid ${LINE};padding:6px 8px} td.n{text-align:right} .v{font-size:11.5px;color:#067647;margin-top:6px}
 svg{max-width:100%;height:auto;margin-top:8px;border:1px solid ${LINE};border-radius:8px}
 @media print{.q,.a{break-inside:avoid}}</style></head><body>
-<header><h1>IWAMIS-AI · WAMIS Copilot — conversation</h1><div>${esc(user?.full_name || user?.username || '')} · ${esc(user?.role_label || '')} · exported ${esc(new Date().toLocaleString('en-IN'))}</div></header>
+<header><h1>${esc(BRAND.product)} · ${esc(BRAND.assistant)} — conversation</h1><div>${esc(user?.full_name || user?.username || '')} · ${esc(user?.role_label || '')} · exported ${esc(new Date().toLocaleString('en-IN'))}</div></header>
 ${parts}</body></html>`
-  saveBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `iwamis_chat_${stamp()}.html`)
+  saveBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${BRAND.file}_chat_${stamp()}.html`)
   audit('chat', { name: 'chat transcript', count: msgs.length })
 }

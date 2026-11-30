@@ -1,6 +1,6 @@
 # Architecture
 
-IWAMIS-AI is standalone: it never connects to the live IWAMS application.
+IWAMS AI (repo IWAMIS-AI) is standalone: it never connects to the live IWAMS application.
 
 ## Data modes
 - **demo** (default): `engine/demo.py` generates deterministic, realistic sample rows for every template
@@ -78,3 +78,11 @@ after the due date are listed with the projected slip, so action can be taken wh
 - **Chat transcript** (HTML: questions, answers, tables, charts, verification notes; print → PDF).
 - Exports contain only data the user can already see (same RBAC scope). Each download is recorded in
   the audit log (`POST /api/audit/export`, action type `Export`) — what was downloaded, not the data.
+
+## Names & suggestions
+- User-facing names come from `domains/wamis/domain.yaml`: `name` (IWAMS AI), `theme.assistant_name`
+  (IWAMS Sahayak), `theme.assistant_launcher` (IWAMS AI button). Internal ids (repo, containers,
+  `domains/wamis`) are unchanged.
+- **Module-wise suggested questions:** `modules.yaml → suggestions` (shown while the user is in that
+  module) and `domain.yaml → home_suggestions` (dashboard). `tests/test_suggestions.py` asks every
+  suggestion and checks it is answered from its own module — no suggestion can lead to a dead end.

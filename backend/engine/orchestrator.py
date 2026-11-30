@@ -48,7 +48,7 @@ async def _narrate_verified(pack: DomainPack, result: dict, block: str, computed
     """Small model narrates the computed block; AF-11 checks every figure."""
     if not settings.LLM_ENABLED:
         return {**result, "answer": computed, "mode": "deterministic",
-                "verification": {"status": "computed", "note": "Figures computed directly from WAMIS data."}}
+                "verification": {"status": "computed", "note": "Figures computed directly from the data."}}
     try:
         narr = await llm.narrate(pack.domain["narration"]["system_prompt"], block, question)
     except Exception as e:
@@ -60,7 +60,7 @@ async def _narrate_verified(pack: DomainPack, result: dict, block: str, computed
     if vr.status == "flagged" and vmode == "strict":
         return {**result, "answer": computed, "mode": "deterministic",
                 "verification": {**vr.to_dict(), "note": vr.note + " The narration was withheld; "
-                                 "the figures shown are computed directly from WAMIS data."}}
+                                 "the figures shown are computed directly from the data."}}
     if vr.status == "flagged":
         narr += f"\n\n⚠ VERIFICATION — {vr.note}"
     return {**result, "answer": narr, "mode": "narrated", "verification": vr.to_dict()}
@@ -125,8 +125,11 @@ async def answer_forecast(pack: DomainPack, p: Principal, question: str, cands: 
     return await _narrate_verified(pack, result, _forecast_block(f), computed, question)
 
 
-def _pick_digest(pack: DomainPack, question: str):
+def _pick_digest(pack: DomainPack, question: str, module_hint: str | None = None):
     terms = set(matched_terms(pack, question))
+    # Inside a module that has its own workflow stages, "pending" means that module's workflow.
+    if module_hint and any(t.module == module_hint and "approval_pipeline" in t.terms for t in pack.templates.values()):
+        return None, None
     for name, dg in (pack.domain.get("digests") or {}).items():
         if terms & set(dg.get("trigger_terms", [])) and not terms & set(dg.get("unless_terms", [])):
             return name, dg
@@ -169,7 +172,7 @@ async def answer(pack: DomainPack, entities: EntityIndex, p: Principal, question
     if d:
         return {**base, "answer": d, "mode": "glossary"}
 
-    dname, dg = _pick_digest(pack, question)
+    dname, dg = _pick_digest(pack, question, module_hint)
     if dg:
         params, labels = entities.extract(question)
         return await run_digest(pack, p, dname, dg, question, labels, params)
@@ -205,5 +208,5 @@ async def answer(pack: DomainPack, entities: EntityIndex, p: Principal, question
 
     if not rows:
         return {**result, "answer": computed, "mode": "deterministic",
-                "verification": {"status": "computed", "note": "Figures computed directly from WAMIS data."}}
+                "verification": {"status": "computed", "note": "Figures computed directly from the data."}}
     return await _narrate_verified(pack, result, block, computed, question)

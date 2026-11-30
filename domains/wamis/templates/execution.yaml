@@ -105,7 +105,7 @@ templates:
     title: EOT requests by stage (requested → verified → approved)
     kpi: true
     terms: [eot, approval_pipeline]
-    keywords: [eot pending, pending eot, eot status, verify eot, approve eot]
+    keywords: [eot pending, pending eot, eot status, verify eot, approve eot, pending verification, pending approval]
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"

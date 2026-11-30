@@ -32,7 +32,7 @@ templates:
   - id: proposal.awaiting_ts_list
     title: AA-approved works awaiting Technical Sanction
     terms: [aa, ts]
-    keywords: [awaiting ts, pending ts, ts pending, not sanctioned, list]
+    keywords: [awaiting ts, pending ts, ts pending, not sanctioned, list, awaiting technical sanction, works awaiting]
     scope: {level: division, column: p.division}
     filters:
       division: "p.division = :division"

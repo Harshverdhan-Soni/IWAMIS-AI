@@ -130,7 +130,7 @@ table.wm-table{border-collapse:separate;border-spacing:0;width:100%;font-size:13
 .err{color:var(--wm-danger);font-size:13px}
 .empty{color:var(--wm-muted);font-size:13px;padding:8px 0}
 
-/* ---------- WAMIS Copilot — docked rail (same classes as WAMIS) ---------- */
+/* ---------- IWAMS Sahayak — docked assistant rail (same classes as the WAMIS app panel) ---------- */
 .wamis-ai-panel{position:fixed;top:0;right:0;bottom:0;width:var(--rail-w);max-width:92vw;background:#fff;border-left:1px solid var(--wm-line);box-shadow:-14px 0 44px rgba(20,32,46,.12);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .28s cubic-bezier(.2,.9,.3,1);z-index:40}
 .wamis-ai-panel.open{transform:none}
 .wai-head{display:flex;align-items:center;gap:11px;padding:16px 18px;background:linear-gradient(135deg,#0d2c5f,#16457f);color:#fff}
@@ -239,3 +239,7 @@ table.wm-table{border-collapse:separate;border-spacing:0;width:100%;font-size:13
 .wai-msg .dl{margin:8px 0 0;display:flex;justify-content:flex-end}
 .wai-dl{margin-left:auto;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;height:30px;border-radius:8px;padding:0 10px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
 .wai-dl:hover{background:var(--wm-gold);color:#0d2c5f;border-color:var(--wm-gold)}
+.wai-quick-h{width:100%;font-size:11px;font-weight:700;color:#8a6a15;text-transform:uppercase;letter-spacing:.04em;display:flex;align-items:center;gap:6px}
+.wai-quick-h i{color:var(--wm-gold)}
+.wai-msg .wm-table td{word-break:normal}
+.wai-msg .wm-table th{white-space:normal}

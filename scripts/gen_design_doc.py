@@ -44,7 +44,7 @@ Source of truth: IWAMS project `WebContent/common/css/wamis-redesign.css` (final
 | Header | navy gradient, 2px gold rule, toggle, identity, gold-outline **WAMIS AI** launcher | same |
 | KPI tiles | gradient tiles: navy / gold / teal / emerald / terracotta + watermark icon | same palette, tone chosen by meaning (pending → terracotta, done → emerald, amounts → gold) |
 | Tables | uppercase navy headers, striped, hover tint | same |
-| AI | **WAMIS Copilot** docked right rail (placeholder replies) | same rail design, answering from IWAMIS-AI's own data (verified answers, tables, digests) |
+| AI | **WAMIS Copilot** docked right rail (placeholder replies) | same rail design as **IWAMS Sahayak** (opened by the **IWAMS AI** button), answering from IWAMS AI's own data with module-wise suggested questions |
 
 **No connection to the live IWAMS application.** IWAMIS-AI is a standalone app: it only *looks* like
 WAMIS and reads the J&K PWD **dump** (offline snapshot) or generated **demo** data. The Copilot inside the
@@ -84,7 +84,7 @@ for m in en:
     L.append("")
 dg = dom.get("digests", {})
 if dg:
-    L.append("### Cross-module digests (Copilot quick chips)\n")
+    L.append("### Cross-module digests (IWAMS Sahayak quick questions)\n")
     for k, v in dg.items():
         L.append(f"- **{v['title']}** — runs `{'`, `'.join(v['templates'])}`; templates outside the user's modules are skipped.")
     L.append("")

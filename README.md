@@ -1,4 +1,4 @@
-# IWAMIS-AI
+# IWAMS AI (repo: IWAMIS-AI)
 
 AI assistant and module dashboards for **WAMIS / IWAMS** (Integrated Works and Accounts
 Management System, PWD). Officers ask plain-English questions; every figure is computed in
@@ -14,7 +14,7 @@ is verified (AF-11) before it is shown.
 
 RBAC, scoping, routing, AF-11 verification and audit behave identically in both modes.
 
-**AI features:** plain-English Q&A (WAMIS Copilot) · per-module charts · **6-month forecasts**
+**AI features:** plain-English Q&A (**IWAMS Sahayak**, with module-wise suggested questions) · per-module charts · **6-month forecasts**
 (Holt-Winters seasonal, 80% range, backtested accuracy) with **suggested provisional measures** ·
 **delay-risk early warning** per work · **downloads everywhere** (CSV for every table/KPI/forecast, PNG/SVG for every chart, full chat transcript as HTML — every download audit-logged) · every number computed in code, AI narration verified (AF-11).
 
@@ -25,7 +25,7 @@ Built as **engine + domain pack**:
 | Engine | `backend/engine/` | Domain-agnostic: orchestrator, template executor, RBAC, JWT auth, AF-11 verifier, tiered LLM router, audit. Seeded from SAHAYAK-AI @ `b109a34` (see `docs/ENGINE_PROVENANCE.md`). |
 | Domain pack | `domains/wamis/` | Everything WAMIS: modules, roles, schema map (allowlist + PII denylist), glossary / semantic layer, per-module query templates, theme. |
 | API | `backend/api/`, `backend/main.py` | FastAPI: login, modules, KPIs, analyses, chat, audit, user admin. |
-| UI | `frontend/` | React (Vite) in the WAMIS look (navy + gold, same sidebar/menu/icons, KPI tiles) with the **WAMIS Copilot** docked rail wired to the backend. |
+| UI | `frontend/` | React (Vite) in the WAMIS look (navy + gold, same sidebar/menu/icons, KPI tiles) with the **IWAMS Sahayak** assistant rail (opened from the **IWAMS AI** button). |
 
 **Isolation:** own compose project `iwamis`, own Postgres (`iwamis-db`, 127.0.0.1:5440),
 ports 8010/3010, DB files in `/home/hwtuser2/iwamis-data/pgdata`, network `iwamis-net`. Shares only the host Ollama.
