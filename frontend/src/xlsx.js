@@ -45,9 +45,10 @@ function zip(files) {             // files: [{name, data: Uint8Array}]
 const x = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 const colName = (i) => { let s = ''; i += 1; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26) } return s }
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+// live DB returns dates as 2025-03-14 and timestamps as 2025-03-14T10:22:00 → both become Excel dates
+const DATE_RE = /^\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/
 const MONTH_RE = /^\d{4}-\d{2}$/
-const serial = (iso) => { const [y, m, d] = iso.split('-').map(Number); return (Date.UTC(y, m - 1, d || 1) - Date.UTC(1899, 11, 30)) / 86400000 }
+const serial = (iso) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return (Date.UTC(y, m - 1, d || 1) - Date.UTC(1899, 11, 30)) / 86400000 }
 
 // Indian grouping (12,34,56,789) in Excel's own number-format language
 const IND_INT = '[>=10000000]##\\,##\\,##\\,##0;[>=100000]##\\,##\\,##0;##,##0'
