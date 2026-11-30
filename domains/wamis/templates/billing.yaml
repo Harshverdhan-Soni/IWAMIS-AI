@@ -301,3 +301,124 @@ templates:
       bill_type: Bill type
       bill_value: Bill value (₹ lakh)
       stage: Stage
+
+  - id: billing.bill_desk_delay
+    title: Average days a bill spends at each desk
+    terms: [bill_box, desk_delay]
+    keywords: [desk delay, days at each stage, bill delay, where are bills stuck, stage wise delay, time taken to pass bills, bottleneck]
+    scope: {level: division, column: x.division_id}
+    filters:
+      division: "x.division_id = :division"
+      fy: "x.bill_in_date >= make_date(left(:fy, 4)::int, 4, 1) AND x.bill_in_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+    sql: |
+      SELECT v.stage, round(avg(v.days)::numeric, 1) AS avg_days, count(*) AS bills
+      FROM (SELECT 1 AS ord, 'Received → JE' AS stage, (w.pass_date_je::date - x.bill_in_date::date) AS days
+            FROM jkpwd.acc_bill_stage_wise_delay w JOIN jkpwd.acc_bill_box_txn x ON x.bill_box_id = w.bill_box_id
+            WHERE w.pass_date_je IS NOT NULL {{scope}} {{filters}}
+            UNION ALL
+            SELECT 2, 'JE → AEE', (w.pass_date_aee::date - w.pass_date_je::date)
+            FROM jkpwd.acc_bill_stage_wise_delay w JOIN jkpwd.acc_bill_box_txn x ON x.bill_box_id = w.bill_box_id
+            WHERE w.pass_date_aee IS NOT NULL AND w.pass_date_je IS NOT NULL {{scope}} {{filters}}
+            UNION ALL
+            SELECT 3, 'AEE → EE', (w.pass_date_ee_before_dm::date - w.pass_date_aee::date)
+            FROM jkpwd.acc_bill_stage_wise_delay w JOIN jkpwd.acc_bill_box_txn x ON x.bill_box_id = w.bill_box_id
+            WHERE w.pass_date_ee_before_dm IS NOT NULL AND w.pass_date_aee IS NOT NULL {{scope}} {{filters}}
+            UNION ALL
+            SELECT 4, 'EE → Divisional Accountant', (w.pass_date_dm::date - w.pass_date_ee_before_dm::date)
+            FROM jkpwd.acc_bill_stage_wise_delay w JOIN jkpwd.acc_bill_box_txn x ON x.bill_box_id = w.bill_box_id
+            WHERE w.pass_date_dm IS NOT NULL AND w.pass_date_ee_before_dm IS NOT NULL {{scope}} {{filters}}
+            UNION ALL
+            SELECT 5, 'Div. Accountant → AAO', (w.pass_date_aao::date - w.pass_date_dm::date)
+            FROM jkpwd.acc_bill_stage_wise_delay w JOIN jkpwd.acc_bill_box_txn x ON x.bill_box_id = w.bill_box_id
+            WHERE w.pass_date_aao IS NOT NULL AND w.pass_date_dm IS NOT NULL {{scope}} {{filters}}
+            UNION ALL
+            SELECT 6, 'AAO → EE final', (w.pass_date_ee_final::date - w.pass_date_aao::date)
+            FROM jkpwd.acc_bill_stage_wise_delay w JOIN jkpwd.acc_bill_box_txn x ON x.bill_box_id = w.bill_box_id
+            WHERE w.pass_date_ee_final IS NOT NULL AND w.pass_date_aao IS NOT NULL {{scope}} {{filters}}) v
+      GROUP BY v.ord, v.stage
+      ORDER BY v.ord
+      LIMIT :limit
+    shape: table
+    default_limit: 6
+    labels:
+      stage: Desk
+      avg_days: Average days
+      bills: Bills passed
+    chart: {type: hbar, label: stage, value: avg_days, unit: " days"}
+    featured: true
+
+  - id: billing.bills_by_ledger
+    title: Bills received in accounts by ledger type
+    terms: [bill_box]
+    keywords: [ledger, ledger type, bill category, bills by type, accounts bills by ledger]
+    scope: {level: division, column: x.division_id}
+    filters:
+      division: "x.division_id = :division"
+      fy: "x.bill_in_date >= make_date(left(:fy, 4)::int, 4, 1) AND x.bill_in_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+    sql: |
+      SELECT coalesce(l.ledger_type_name, '(unspecified)') AS ledger_type, count(*) AS bills,
+             round(coalesce(sum(x.net_amount), 0)::numeric, 2) AS net_amount
+      FROM jkpwd.acc_bill_box_txn x
+      LEFT JOIN jkpwd.acc_ledger_type_mst l ON l.ledger_type_id = x.ledger_type_id
+      WHERE true {{scope}} {{filters}}
+      GROUP BY l.ledger_type_name
+      ORDER BY net_amount DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 12
+    labels:
+      ledger_type: Ledger type
+    chart: {type: hbar, label: ledger_type, value: net_amount}
+
+  - id: billing.expenditure_by_head
+    title: Budget transactions by head of account
+    terms: [budget_expenditure]
+    keywords: [head of account, by head, head wise, account head, hoa, budget head, expenditure by head]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+      district: "p.district = :district"
+      fy: "fy.financial_year = :fy"
+    sql: |
+      SELECT coalesce(h.head_name, '(unspecified)') AS head_of_account, count(*) AS transactions,
+             round(coalesce(sum(t.trans_amount), 0)::numeric, 2) AS amount
+      FROM jkpwd.account_buddget_fund_transaction t
+      JOIN jkpwd.project p ON p.project_id = t.project_id
+      LEFT JOIN jkpwd.acc_head_mst h ON h.head_id = t.head_id
+      LEFT JOIN jkpwd.acc_financial_year_mst fy ON fy.financial_year_id = t.fin_year_id
+      WHERE coalesce(t.is_valid, true) {{scope}} {{filters}}
+      GROUP BY h.head_name
+      ORDER BY amount DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 15
+    labels:
+      head_of_account: Head of account
+    chart: {type: hbar, label: head_of_account, value: amount}
+
+  - id: billing.work_balance
+    title: Works — progressive expenditure against allotment
+    terms: [budget_expenditure, work]
+    keywords: [work balance, allotment, progressive expenditure, excess over allotment, allotment excess, works account]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+      district: "p.district = :district"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+    sql: |
+      SELECT p.project_id, p.project_title, d.division_name,
+             round(coalesce(w.allotment, 0)::numeric, 2) AS allotment,
+             round(coalesce(w.progressive_expenses, 0)::numeric, 2) AS progressive_expenditure,
+             round((coalesce(w.progressive_expenses, 0) - coalesce(w.allotment, 0))::numeric, 2) AS excess_over_allotment
+      FROM jkpwd.account_work_balance w
+      JOIN jkpwd.project p ON p.project_id = w.project_id
+      LEFT JOIN jkpwd.division d ON d.division_id = p.division
+      WHERE true {{scope}} {{filters}}
+      ORDER BY progressive_expenditure DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 20
+    labels:
+      progressive_expenditure: Progressive expenditure
+      excess_over_allotment: Excess over allotment
+    chart: {type: hbar, label: project_title, value: progressive_expenditure}

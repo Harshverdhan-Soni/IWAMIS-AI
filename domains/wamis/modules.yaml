@@ -35,6 +35,8 @@ modules:
       - {label: "Expiring enlistment", q: "Contractors whose enlistment is expiring"}
       - {label: "By class", q: "Contractors by class"}
       - {label: "By department", q: "Department wise contractors"}
+      - {label: "Validity status", q: "Enlistment validity expiry status"}
+      - {label: "Contractors vs suppliers", q: "Contractors and suppliers by department"}
 
 
   - id: infrastructure
@@ -110,6 +112,8 @@ modules:
       - {label: "Inspection summary", q: "Quality inspection summary"}
       - {label: "Grade distribution", q: "Quality grade distribution"}
       - {label: "Recent inspections", q: "Most recent inspections"}
+      - {label: "QC stage reviews", q: "QC stage reviews pending with AEE, EE and SQCC"}
+      - {label: "By asset type", q: "Quality inspections by asset type"}
       - {label: "Forecast inspections", q: "Forecast quality inspections"}
 
 
@@ -125,6 +129,8 @@ modules:
       - {label: "Pending bills", q: "Pending bills"}
       - {label: "Bill box stage", q: "Bill box processing stage"}
       - {label: "Top billed works", q: "Works with the highest billed value"}
+      - {label: "Desk delays", q: "Average days a bill spends at each desk"}
+      - {label: "By head of account", q: "Budget transactions by head of account"}
       - {label: "Forecast billing", q: "Forecast RA bill value"}
 
 
@@ -139,8 +145,9 @@ modules:
     suggestions:
       - {label: "Maintenance summary", q: "Maintenance summary"}
       - {label: "Evaluation pending", q: "Maintenance evaluation pending"}
-      - {label: "Evaluation marks", q: "Average evaluation marks"}
       - {label: "Top expenditure", q: "Works with highest maintenance expenditure"}
+      - {label: "DLP status", q: "Completed works by defect liability status"}
+      - {label: "Length maintained", q: "Road length maintained by financial year"}
       - {label: "Forecast evaluations", q: "Forecast maintenance evaluations"}
 
 
@@ -156,7 +163,8 @@ modules:
       - {label: "Accidents", q: "How many accidents and fatalities?"}
       - {label: "Black spots", q: "Accident black spot roads"}
       - {label: "ATR pending", q: "Safety issues awaiting ATR"}
-      - {label: "Audit grades", q: "Safety audit grades"}
+      - {label: "Planned vs audited", q: "Safety audits planned vs audited"}
+      - {label: "Audits by asset", q: "Safety audits by asset type"}
       - {label: "Forecast accidents", q: "Forecast road accidents"}
 
 

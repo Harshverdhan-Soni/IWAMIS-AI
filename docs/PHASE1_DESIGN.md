@@ -75,6 +75,8 @@ _PPT features:_ Contractor dashboard: registered contractors, status, validity/e
 | Contractors whose enlistment expires in the next 90 days | table | — | department-wide |
 | Contractors by class | table | ranked bars ★ | department-wide |
 | Department-wise contractors | table | ranked bars ★ | department-wide |
+| Enlistment validity — expired and expiring | **KPI tiles** | stage bar ★ | department-wide |
+| Contractors and suppliers by department | table | — ★ | department-wide |
 
 ### 03 Infrastructure Management (Road, Bridge, Buildings)
 
@@ -141,6 +143,8 @@ _PPT features:_ 2-tier quality check, quality grading, inspection reports
 | Most recent quality inspections | table | — | `p.division` |
 | Quality inspections per month | table | trend line ★ + 6-month forecast | `p.division` |
 | Quality inspections | table | — | `p.division` |
+| QC stage reviews — JE → AEE → EE → SQCC action | **KPI tiles** | stage bar | `p.division` |
+| Quality inspections by asset type and grade | table | — ★ | `p.division` |
 
 ### 08 Billing and Accounting
 
@@ -159,6 +163,10 @@ _PPT features:_ Initiate RA/final bill → verification → approval → process
 | Work Trace — overview | table | — | `p.division` |
 | Work Trace — find a work | table | — | `p.division` |
 | Running account bills | table | — | `p.division` |
+| Average days a bill spends at each desk | table | ranked bars ★ | `x.division_id` |
+| Bills received in accounts by ledger type | table | ranked bars | `x.division_id` |
+| Budget transactions by head of account | table | ranked bars | `p.division` |
+| Works — progressive expenditure against allotment | table | ranked bars | `p.division` |
 
 ### 09 Maintenance
 
@@ -172,6 +180,8 @@ _PPT features:_ Maintenance with condition-based prioritisation; JE → AEE → 
 | Maintenance evaluations per month | table | trend line ★ + 6-month forecast | `p.division` |
 | Works with the highest maintenance expenditure | table | ranked bars ★ | `p.division` |
 | Maintenance evaluations | table | — | `p.division` |
+| Completed and maintenance works by defect-liability status | table | ranked bars ★ | `p.division` |
+| Road length under maintenance by financial year | table | trend line ★ | `p.division` |
 
 ### 10 Safety Audit (Road, Bridge, Buildings)
 
@@ -185,6 +195,8 @@ _PPT features:_ Audit facility qualitatively estimates safety parameters; issues
 | Road accidents | **KPI tiles** | — | `r.division_id` |
 | Roads with the most accidents (black-spot candidates) | table | ranked bars ★ | `r.division_id` |
 | Road accidents per month | table | trend line ★ + 6-month forecast | `r.division_id` |
+| Safety audits — planned vs audited | **KPI tiles** | — | `coalesce(r.division_id, b.division_id, g.division_id)` |
+| Safety audits and ATR status by asset type | table | — ★ | `coalesce(r.division_id, b.division_id, g.division_id)` |
 
 ### 11 Snow Clearance
 
@@ -284,6 +296,10 @@ Contractor-register aggregates and scheme allocations are department-wide; HR is
 | financial_year | financial year, fy, fiscal year | April–March year (e.g. 2025-26 = 1 Apr 2025 to 31 Mar 2026). Filter basis per analysis — proposals by proposal date, works by AA date, tenders by tender date, inspections/bills/evaluations/complaints/accidents/clearances by their own event date. | confirmed |
 | asset_type | asset type, road works, bridge works, building works | Road / Bridge / Building, taken from project.infra_road, infra_bridge and infra_building. | TBC |
 | budget_expenditure | budget, budget vs expenditure, budget utilisation, budget utilization | Budget = sum of finance_scheme_allocation.allocation_amount per financial year; expenditure = sum of finance_expenditure.expenditure_amount by financial year of expenditure_date. Unit: lakh. | TBC |
+| qc_stage_review | qc atr, quality atr, stage review, stage inspection | quality_control_stages_txn — each QC stage is inspected by the JE, then reviewed by the AEE and EE, and closed with State Quality Control Cell (SQCC) action. | confirmed |
+| desk_delay | desk delay, bill delay, days at each desk, each desk | acc_bill_stage_wise_delay — dates a bill was passed at each desk (JE, AEE, EE, Divisional Accountant, AAO, EE final); average days between consecutive desks. | confirmed |
+| supplier | supplier, suppliers, material supplier | contractor.is_contractor = false marks a registered supplier (true/blank = contractor). | TBC |
+| dlp | dlp, defect liability, defect liability period, non dlp | Completed works (progress 100%) grouped by project.maintenance_end_date — within the period, ended, or not recorded. | TBC |
 
 ## 6. Open points (block go-live, not development)
 

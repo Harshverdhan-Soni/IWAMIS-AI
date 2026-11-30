@@ -40,6 +40,7 @@ async def run_template(pack: DomainPack, t: Template, p: Principal, params: dict
     check_module(pack.roles, pack.enabled_modules, p, t.module)
     sql, bound = render(t, p, params)          # RBAC/scope enforced in both modes
     if settings.DATA_MODE == "demo":
+        demo._PACK_TEMPLATES = pack.templates          # lets sample cards stay consistent with each other
         return demo.rows_for(t, p, params)
     return await run_select(sql, bound)
 

@@ -138,7 +138,7 @@ function svgSegments({ values, parts, labels }, title, sub) {
   return frame(title, sub, w, h + Math.max(0, Math.ceil(parts.length / 2) - 2) * 22, blocks + legend)
 }
 
-function lineGeom(points, w, h, pad, vmaxIn) {
+function lineGeom(points, w, h, pad, vmaxIn, isMonth = true) {
   const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b
   const vmax = vmaxIn * 1.08 || 1
   const X = (i) => pad.l + (points.length === 1 ? iw / 2 : (i / (points.length - 1)) * iw)
@@ -149,14 +149,14 @@ function lineGeom(points, w, h, pad, vmaxIn) {
   }).join('')
   const step = Math.ceil(points.length / 10)
   const xl = points.map((p, i) => (i % step === 0 || i === points.length - 1) ?
-    `<text x="${X(i)}" y="${h - pad.b + 18}" font-size="11" fill="${MUTED}" text-anchor="middle">${esc(monthLabel(p.month))}</text>` : '').join('')
+    `<text x="${X(i)}" y="${h - pad.b + 18}" font-size="11" fill="${MUTED}" text-anchor="middle">${esc(isMonth ? monthLabel(p.month) : p.month)}</text>` : '').join('')
   return { X, Y, grid, xl, ih }
 }
 
 function svgLine({ rows, x, value }, title, sub) {
   const pts = [...(rows || [])].sort((a, b) => String(a[x]).localeCompare(String(b[x]))).map((r) => ({ month: r[x], v: r[value] || 0 }))
   const w = 900, h = 360, pad = { l: 64, r: 24, t: 70, b: 40 }
-  const { X, Y, grid, xl } = lineGeom(pts, w, h, pad, Math.max(...pts.map((p) => p.v), 1))
+  const { X, Y, grid, xl } = lineGeom(pts, w, h, pad, Math.max(...pts.map((p) => p.v), 1), x === 'month')
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join('')
   return frame(title, sub, w, h, `${grid}${xl}<path d="${d}" fill="none" stroke="${NAVY}" stroke-width="2.2" stroke-linejoin="round"/>`)
 }
@@ -197,7 +197,7 @@ function svgColumns({ rows, x, series, labels }, title, sub) {
   const bars = pts.map((p, i) => {
     const x0 = pad.l + i * slot + (slot - (bw * series.length + 2 * (series.length - 1))) / 2
     return series.map((s, k) => `<rect x="${x0 + k * (bw + 2)}" y="${Y(p[s])}" width="${bw}" height="${Math.max(1, pad.t + ih - Y(p[s]))}" rx="3" fill="${COLS[k]}"/>`).join('') +
-      `<text x="${pad.l + i * slot + slot / 2}" y="${h - pad.b + 18}" font-size="11" fill="${MUTED}" text-anchor="middle">${esc(String(p[x]))}</text>`
+      `<text x="${pad.l + i * slot + slot / 2}" y="${h - pad.b + 18}" font-size="11" fill="${MUTED}" text-anchor="middle">${esc(String(p[x]).length > Math.floor(slot / 6.5) ? String(p[x]).slice(0, Math.floor(slot / 6.5) - 1) + '…' : String(p[x]))}</text>`
   }).join('')
   const lg = series.map((s, k) => `<rect x="${20 + k * 260}" y="66" width="10" height="10" rx="2" fill="${COLS[k]}"/><text x="${36 + k * 260}" y="75" font-size="12" fill="${INK}">${esc(labels[s] || human(s))}</text>`).join('')
   return frame(title, sub, w, h, grid + bars + lg)

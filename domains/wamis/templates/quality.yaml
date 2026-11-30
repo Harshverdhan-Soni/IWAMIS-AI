@@ -131,3 +131,66 @@ templates:
       monitor_designation: Inspected by
       grade: Overall grade
       joint_visit: Joint visit
+
+  - id: quality.stage_review_pipeline
+    title: QC stage reviews — JE → AEE → EE → SQCC action
+    kpi: true
+    terms: [qc_stage_review, approval_pipeline]
+    keywords: [qc atr, quality atr, stage review, sqcc, review pending, qc pending, stage inspection]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+      district: "p.district = :district"
+      fy: "s.je_inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND s.je_inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+    sql: |
+      SELECT count(*) FILTER (WHERE s.je_inspection_date IS NOT NULL AND s.aee_inspection_date IS NULL)              AS awaiting_aee_review,
+             count(*) FILTER (WHERE s.aee_inspection_date IS NOT NULL AND s.ee_inspection_date IS NULL)              AS awaiting_ee_review,
+             count(*) FILTER (WHERE s.ee_inspection_date IS NOT NULL AND s.sqcc_date IS NULL)                        AS awaiting_sqcc_action,
+             count(*) FILTER (WHERE s.sqcc_date IS NOT NULL)                                                         AS sqcc_action_taken
+      FROM jkpwd.quality_control_stages_txn s
+      JOIN jkpwd.quality_control_details d ON d.quality_control_id = s.quality_control_details_id
+      JOIN jkpwd.project p ON p.project_id = d.project_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      awaiting_aee_review: Awaiting AEE review
+      awaiting_ee_review: Awaiting EE review
+      awaiting_sqcc_action: Awaiting SQCC action
+      sqcc_action_taken: SQCC action taken
+    answer: "Of QC stage inspections, {awaiting_aee_review} await AEE review, {awaiting_ee_review} await EE review, {awaiting_sqcc_action} await SQCC action and {sqcc_action_taken} are closed with SQCC action."
+    chart: {type: segments, parts: [awaiting_aee_review, awaiting_ee_review, awaiting_sqcc_action, sqcc_action_taken]}
+
+  - id: quality.by_asset_type
+    title: Quality inspections by asset type and grade
+    terms: [quality_inspection, overall_grade]
+    keywords: [by asset type, road bridge building, asset wise, satisfactory, unsatisfactory, requires improvement]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+      district: "p.district = :district"
+      fy: "q.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND q.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+    sql: |
+      SELECT CASE WHEN p.infra_bridge IS NOT NULL THEN 'Bridges' WHEN p.infra_building IS NOT NULL THEN 'Buildings'
+                  WHEN p.infra_road IS NOT NULL THEN 'Roads' ELSE 'Other' END AS asset_type,
+             count(*) FILTER (WHERE g.grading_name ILIKE 'satisfactory') AS satisfactory,
+             count(*) FILTER (WHERE g.grading_name ILIKE '%improvement%') AS requires_improvement,
+             count(*) FILTER (WHERE g.grading_name ILIKE 'unsatisfactory') AS unsatisfactory,
+             count(*) AS inspections
+      FROM jkpwd.quality_control q
+      JOIN jkpwd.project p ON p.project_id = q.project_id
+      LEFT JOIN jkpwd.quality_grade_mst g ON g.grading_id = q.overall_grading
+      WHERE true {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY inspections DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 5
+    labels:
+      asset_type: Asset type
+      satisfactory: Satisfactory
+      requires_improvement: Requires improvement
+      unsatisfactory: Unsatisfactory
+      inspections: Inspections
+    chart: {type: columns, x: asset_type, series: [satisfactory, requires_improvement, unsatisfactory]}
+    featured: true

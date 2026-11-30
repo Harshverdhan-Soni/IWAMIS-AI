@@ -9,7 +9,7 @@ const tileSize = (txt) => (txt.length > 13 ? 18 : txt.length > 10 ? 22 : txt.len
 // terracotta = pending/delayed/expired (ATR), navy = everything else.
 function look(key, label) {
   const s = `${key} ${label}`.toLowerCase()
-  if (/delay|expired|terminat|blacklist|awaiting|overdue|barred|ungraded|killed|injur|fatal|vacan|escalat|slip|high-priority|left \(/.test(s)) return ['terracotta', 'fa-triangle-exclamation']
+  if (/delay|expired|terminat|blacklist|awaiting|overdue|barred|ungraded|killed|injur|fatal|vacan|escalat|slip|high-priority|left \(|not yet|past scheduled|pending/.test(s)) return ['terracotta', 'fa-triangle-exclamation']
   if (/complet|approved|valid|passed|accorded|granted|decided|finally/.test(s)) return ['emerald', 'fa-circle-check']
   if (/amount|cost|value|allocation/.test(s)) return ['gold', 'fa-indian-rupee-sign']
   if (/avg|average|%|pci|progress/.test(s)) return ['teal', 'fa-chart-line']

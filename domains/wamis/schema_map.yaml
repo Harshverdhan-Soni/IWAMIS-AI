@@ -42,10 +42,18 @@ allowed_tables:
   - jkpwd.quality_control_road
   - jkpwd.quality_grade_mst
   - jkpwd.quality_test_report
+  - jkpwd.quality_control_details
+  - jkpwd.quality_control_stages_txn
   # 08 billing
   - jkpwd.account_running_account_bill
   - jkpwd.account_contractor_bill
   - jkpwd.acc_bill_box_txn
+  - jkpwd.acc_bill_stage_wise_delay
+  - jkpwd.acc_ledger_type_mst
+  - jkpwd.account_buddget_fund_transaction
+  - jkpwd.acc_head_mst
+  - jkpwd.acc_financial_year_mst
+  - jkpwd.account_work_balance
   # 01 HR (aggregates only — personal columns denied below)
   - hrms.employee
   - hrms.designation

@@ -90,3 +90,54 @@ templates:
     default_limit: 25
     chart: {type: hbar, label: department, value: contractors}
     featured: true
+
+  - id: contractor.validity_buckets
+    title: Enlistment validity — expired and expiring
+    kpi: true
+    terms: [enlistment_validity, contractor]
+    keywords: [validity, validity expiry, expiring soon, renewal, expired enlistment, expiry status]
+    scope: {level: public}
+    filters:
+      contractor_class: "c.classs = :contractor_class"
+    sql: |
+      SELECT count(*) FILTER (WHERE c.enlistment_valid < current_date)                                        AS expired,
+             count(*) FILTER (WHERE c.enlistment_valid >= current_date AND c.enlistment_valid < current_date + 30) AS expiring_30_days,
+             count(*) FILTER (WHERE c.enlistment_valid >= current_date + 30 AND c.enlistment_valid < current_date + 90) AS expiring_31_90_days,
+             count(*) FILTER (WHERE c.enlistment_valid >= current_date + 90)                                  AS valid_beyond_90_days
+      FROM jkpwd.contractor c
+      WHERE c.enlistment_valid IS NOT NULL AND coalesce(c.in_active, false) = false {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      expired: Expired
+      expiring_30_days: Expiring within 30 days
+      expiring_31_90_days: Expiring in 31–90 days
+      valid_beyond_90_days: Valid beyond 90 days
+    answer: "{expired} enlistments have expired, {expiring_30_days} expire within 30 days, {expiring_31_90_days} in 31–90 days, and {valid_beyond_90_days} are valid beyond 90 days."
+    chart: {type: segments, parts: [expired, expiring_30_days, expiring_31_90_days, valid_beyond_90_days]}
+    featured: true
+
+  - id: contractor.contractors_vs_suppliers
+    title: Contractors and suppliers by department
+    terms: [contractor, supplier]
+    keywords: [supplier, suppliers, contractors vs suppliers, contractor and supplier, registered suppliers]
+    scope: {level: public}
+    sql: |
+      SELECT coalesce(dp.department_name, '(unspecified)') AS department,
+             count(*) FILTER (WHERE coalesce(c.is_contractor, true)) AS contractors,
+             count(*) FILTER (WHERE c.is_contractor = false)          AS suppliers,
+             count(*) AS registered
+      FROM jkpwd.contractor c
+      LEFT JOIN jkpwd.department dp ON dp.department_id = c.dept_id
+      WHERE true {{scope}}
+      GROUP BY dp.department_name
+      ORDER BY registered DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 15
+    labels:
+      department: Department
+      contractors: Contractors
+      suppliers: Suppliers
+      registered: Total registered
+    chart: {type: columns, x: department, series: [contractors, suppliers]}
+    featured: true

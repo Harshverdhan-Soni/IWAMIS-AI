@@ -166,3 +166,57 @@ templates:
       maintenance_cost: Maintenance cost (₹ lakh)
       maintenance_expenditure: Expenditure (₹ lakh)
       routine_inspections: Routine inspections
+
+  - id: maintenance.dlp_status
+    title: Completed and maintenance works by defect-liability status
+    terms: [maintenance, dlp]
+    keywords: [dlp, defect liability, non dlp, maintenance status, under dlp, dlp expired, maintenance projects]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+      district: "p.district = :district"
+      asset_type: "(:asset_type = 'road' AND p.infra_road IS NOT NULL) OR (:asset_type = 'bridge' AND p.infra_bridge IS NOT NULL) OR (:asset_type = 'building' AND p.infra_building IS NOT NULL)"
+    sql: |
+      SELECT CASE WHEN p.maintenance_end_date IS NULL THEN 'No maintenance period recorded'
+                  WHEN p.maintenance_end_date >= current_date THEN 'Within DLP / maintenance period'
+                  ELSE 'DLP / maintenance period ended' END AS dlp_status,
+             count(*) AS works
+      FROM jkpwd.project p
+      WHERE coalesce(p.progress, 0) >= 100 {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY works DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 5
+    labels:
+      dlp_status: Status
+    chart: {type: hbar, label: dlp_status, value: works}
+    featured: true
+
+  - id: maintenance.length_by_fy
+    title: Road length under maintenance by financial year
+    terms: [maintenance, road_length]
+    keywords: [road length maintained, length maintained, km maintained, maintenance length, length by year]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+      district: "p.district = :district"
+    sql: |
+      SELECT to_char(date_part('year', h.evaluation_date)::int - CASE WHEN date_part('month', h.evaluation_date) < 4 THEN 1 ELSE 0 END, 'FM0000')
+               || '-' || to_char(mod(date_part('year', h.evaluation_date)::int + CASE WHEN date_part('month', h.evaluation_date) < 4 THEN 0 ELSE 1 END, 100), 'FM00') AS financial_year,
+             round(coalesce(sum(h.length_of_road), 0)::numeric, 2) AS length_km,
+             count(DISTINCT h.project_id) AS works
+      FROM jkpwd.maintenance_history h
+      JOIN jkpwd.project p ON p.project_id = h.project_id
+      WHERE h.evaluation_date IS NOT NULL AND h.length_of_road IS NOT NULL {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY financial_year DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 10
+    labels:
+      financial_year: Financial year
+      length_km: Road length (km)
+      works: Works evaluated
+    chart: {type: line, x: financial_year, value: length_km}
+    featured: true

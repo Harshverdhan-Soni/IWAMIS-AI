@@ -269,6 +269,27 @@ terms:
     unit: lakh
     status: TBC        # confirm these are the department budget/expenditure tables and the FY text format
 
+  qc_stage_review:
+    synonyms: [qc atr, quality atr, stage review, stage inspection, sqcc, sqcc action, qc review]
+    definition: quality_control_stages_txn — each QC stage is inspected by the JE, then reviewed by the AEE and EE, and closed with State Quality Control Cell (SQCC) action.
+    status: confirmed
+
+  desk_delay:
+    synonyms: [desk delay, bill delay, days at each desk, each desk, at each desk, spends at each desk, stage wise delay, bottleneck, where are bills stuck]
+    weight: 8
+    definition: acc_bill_stage_wise_delay — dates a bill was passed at each desk (JE, AEE, EE, Divisional Accountant, AAO, EE final); average days between consecutive desks.
+    status: confirmed
+
+  supplier:
+    synonyms: [supplier, suppliers, material supplier]
+    definition: contractor.is_contractor = false marks a registered supplier (true/blank = contractor).
+    status: TBC        # confirm the flag meaning
+
+  dlp:
+    synonyms: [dlp, defect liability, defect liability period, non dlp, maintenance period]
+    definition: Completed works (progress 100%) grouped by project.maintenance_end_date — within the period, ended, or not recorded.
+    status: TBC        # confirm maintenance_end_date marks the end of the DLP / maintenance contract
+
 # Integer status codes seen in the schema — meanings MUST be confirmed from
 # the WAMIS application code or with PWD users before templates rely on them.
 codes:

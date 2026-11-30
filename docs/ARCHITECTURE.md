@@ -119,3 +119,15 @@ Added after comparing with the live JKPWD dashboards.
 - **Units**: amounts are shown in ₹ lakh (as in IWAMS screens; `amount_unit_label`),
   snow-clearance length in km. Charts show "354 L" / "12.4 Cr".
 - AF-11 now also checks decimal figures (e.g. "538.42 lakh"), since lakh amounts are small numbers.
+
+## More analyses from the live-dashboard comparison (v12)
+
+| Module | Added | Source tables |
+|---|---|---|
+| Contractor | Enlistment validity — expired / ≤30 days / 31–90 days / valid beyond 90 (stage bar); contractors vs suppliers by department | contractor (`enlistment_valid`, `is_contractor` — TBC) |
+| Quality | QC stage reviews JE → AEE → EE → SQCC action (the live "QC ATR"); inspections by asset type split satisfactory / requires improvement / unsatisfactory | quality_control_stages_txn, quality_control_details, quality_control |
+| Safety | Planned vs audited (incl. past scheduled date); audits and ATR submitted/pending by road / bridge / building | road_safety_audit_planning, road_safety_audit(+_issues, _atr) |
+| Financial Mgmt. | Average days a bill spends at each desk; bills by ledger type; budget transactions by head of account (FY filter); works' progressive expenditure vs allotment | acc_bill_stage_wise_delay, acc_bill_box_txn, account_buddget_fund_transaction, acc_head_mst, account_work_balance |
+| Maintenance | Completed works by DLP status (within / ended / not recorded — TBC); road length under maintenance by financial year | project.maintenance_end_date, maintenance_history.length_of_road |
+
+Not added (needs confirmation first): QC Tier-1 / Tier-2 split (no tier column found in the dump).

@@ -155,3 +155,64 @@ templates:
         decline: "Road accidents are projected to fall {abs_change_pct}% vs {basis} (to {next_6_total}). Keep closing pending ATRs on audited roads."
         stable: "Road accidents are projected to stay broadly steady ({change_pct}% vs {basis}); focus on black-spot roads and pending ATRs."
         seasonal: "Highest accident month expected: {peak_month}."
+
+  - id: safety.planned_vs_audited
+    title: Safety audits — planned vs audited
+    kpi: true
+    terms: [safety_audit]
+    keywords: [planned vs audited, audits planned, audit planning, audits pending, scheduled audits, overdue audits]
+    scope: {level: division, column: "coalesce(r.division_id, b.division_id, g.division_id)"}
+    filters:
+      division: "coalesce(r.division_id, b.division_id, g.division_id) = :division"
+      fy: "pl.audit_scheduled_on >= make_date(left(:fy, 4)::int, 4, 1) AND pl.audit_scheduled_on < make_date(left(:fy, 4)::int + 1, 4, 1)"
+      asset_type: "(:asset_type = 'road' AND pl.infrastructure_road_id IS NOT NULL) OR (:asset_type = 'bridge' AND pl.infrastructure_bridge_id IS NOT NULL) OR (:asset_type = 'building' AND pl.infrastructure_building_id IS NOT NULL)"
+    sql: |
+      SELECT count(*) AS audits_planned,
+             count(*) FILTER (WHERE pl.audit_id IS NOT NULL) AS audits_done,
+             count(*) FILTER (WHERE pl.audit_id IS NULL) AS audits_pending,
+             count(*) FILTER (WHERE pl.audit_id IS NULL AND pl.audit_scheduled_on < current_date) AS pending_past_schedule
+      FROM jkpwd.road_safety_audit_planning pl
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = pl.infrastructure_road_id
+      LEFT JOIN jkpwd.infrastructure_bridge b ON b.infrastructure_bridge_id = pl.infrastructure_bridge_id
+      LEFT JOIN jkpwd.infrastructure_building g ON g.infrastructure_building_id = pl.infrastructure_building_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      audits_planned: Audits planned
+      audits_done: Audited
+      audits_pending: Not yet audited
+      pending_past_schedule: Past scheduled date
+    answer: "{audits_planned} safety audits were planned: {audits_done} are done and {audits_pending} are pending, of which {pending_past_schedule} are past their scheduled date."
+
+  - id: safety.audits_by_asset
+    title: Safety audits and ATR status by asset type
+    terms: [safety_audit]
+    keywords: [by asset type, road bridge building, audits by asset, atr by asset, action taken by asset]
+    scope: {level: division, column: "coalesce(r.division_id, b.division_id, g.division_id)"}
+    filters:
+      division: "coalesce(r.division_id, b.division_id, g.division_id) = :division"
+      fy: "a.inspection_date >= make_date(left(:fy, 4)::int, 4, 1) AND a.inspection_date < make_date(left(:fy, 4)::int + 1, 4, 1)"
+    sql: |
+      SELECT CASE WHEN a.infrastructure_bridge_id IS NOT NULL THEN 'Bridges' WHEN a.infrastructure_building_id IS NOT NULL THEN 'Buildings'
+                  ELSE 'Roads' END AS asset_type,
+             count(DISTINCT a.rsa_id) AS audits,
+             count(i.issue_id) AS issues_raised,
+             count(i.issue_id) FILTER (WHERE EXISTS (SELECT 1 FROM jkpwd.road_safety_audit_atr t WHERE t.issue_id = i.issue_id)) AS atr_submitted,
+             count(i.issue_id) FILTER (WHERE NOT EXISTS (SELECT 1 FROM jkpwd.road_safety_audit_atr t WHERE t.issue_id = i.issue_id)) AS atr_pending
+      FROM jkpwd.road_safety_audit a
+      LEFT JOIN jkpwd.road_safety_audit_issues i ON i.rsa_id = a.rsa_id
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = a.infrastructure_road_id
+      LEFT JOIN jkpwd.infrastructure_bridge b ON b.infrastructure_bridge_id = a.infrastructure_bridge_id
+      LEFT JOIN jkpwd.infrastructure_building g ON g.infrastructure_building_id = a.infrastructure_building_id
+      WHERE true {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY audits DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 5
+    labels:
+      asset_type: Asset type
+      atr_submitted: ATR submitted
+      atr_pending: ATR pending
+    chart: {type: columns, x: asset_type, series: [atr_submitted, atr_pending]}
+    featured: true

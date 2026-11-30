@@ -49,7 +49,14 @@ GROUP_KEYS = {"division_name": [n for _, n in DIVISIONS], "scheme_name": [n for 
               "class": [n for _, n in CLASSES], "grade": GRADES + ["(ungraded)"],
               "road_category": [n for _, n in ROAD_CATS], "department": DEPTS,
               "designation": DESIGNATIONS, "office": OFFICES, "complaint_type": COMPLAINT_TYPES,
-              "utility_category": UTILITIES, "rsa_grade": RSA_GRADES, "road_name": [r + " Road" for r in ROADS]}
+              "utility_category": UTILITIES, "rsa_grade": RSA_GRADES, "road_name": [r + " Road" for r in ROADS],
+              "asset_type": ["Roads", "Bridges", "Buildings"],
+              "stage": ["Received → JE", "JE → AEE", "AEE → EE", "EE → Divisional Accountant", "Div. Accountant → AAO", "AAO → EE final"],
+              "ledger_type": ["Works", "Suspense", "Deposit works", "Stores", "Establishment", "Contingencies"],
+              "head_of_account": ["5054 Roads & Bridges — Capital", "4059 Public Works — Capital", "3054 Roads & Bridges — Maintenance",
+                                  "2059 Public Works — Maintenance", "4216 Housing — Capital", "Deposit works (8443)"],
+              "dlp_status": ["Within DLP / maintenance period", "DLP / maintenance period ended", "No maintenance period recorded"]}
+KEEP_ORDER = {"stage"}                    # natural order, not ranked
 
 
 def _rng(*parts) -> random.Random:
@@ -194,10 +201,28 @@ def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
     key = (t.id, p.scope_level, tuple(sorted(p.scope_ids)), tuple(sorted((k, str(v)) for k, v in params.items())))
     r = _rng(*key)
     scale = _scale(p, params)
+    if t.id == "contractor.validity_buckets":            # same register as contractor.kpi_register
+        from engine.domain import Template as _T  # noqa
+        reg = rows_for(_SIBLING(t, "contractor.kpi_register"), p, params)[0]
+        e90 = reg["expiring_90_days"]; e30 = int(e90 * r.uniform(.25, .4))
+        return [{"expired": reg["expired_enlistment"], "expiring_30_days": e30, "expiring_31_90_days": e90 - e30,
+                 "valid_beyond_90_days": reg["valid_enlistment"] - e90}]
+    if t.id == "contractor.contractors_vs_suppliers":     # same totals as the department-wise list
+        out = []
+        for d in rows_for(_SIBLING(t, "contractor.by_department"), p, params):
+            sup = int(d["contractors"] * _rng(*key, d["department"]).uniform(.15, .35))
+            out.append({"department": d["department"], "contractors": d["contractors"] - sup, "suppliers": sup, "registered": d["contractors"]})
+        return out
     if t.shape == "scalar":
         if t.chart and t.chart.get("type") == "segments" and set(t.chart["parts"]) == set(t.labels):
             return [_stages(t, r, scale)]
-        return [_split_parts(_scalar(t, r, scale), r)]
+        row = _split_parts(_scalar(t, r, scale), r)
+        if {"audits_planned", "audits_done", "audits_pending", "pending_past_schedule"} <= set(row):
+            row["audits_done"] = rows_for(_SIBLING(t, "safety.kpi_audits"), p, params)[0]["audits"]   # same audits as the safety card
+            row["audits_planned"] = int(row["audits_done"] / r.uniform(.68, .85))
+            row["audits_pending"] = row["audits_planned"] - row["audits_done"]
+            row["pending_past_schedule"] = int(row["audits_pending"] * r.uniform(.3, .6))
+        return [row]
     cols = output_columns(t.sql)
     limit = max(1, min(int(params.get("limit") or t.default_limit), 200))
     if cols and cols[0] == "month":                      # monthly trend series
@@ -215,6 +240,54 @@ def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
         if group:
             row[group] = GROUP_KEYS[group][i]
         rows.append(row)
+    if t.id.endswith("bill_desk_delay"):
+        for row in rows:
+            rr = _rng(*key, "desk", row["stage"])
+            row["avg_days"] = round(rr.uniform(1.5, 4) * (3.2 if "Accountant" in row["stage"] else 1), 1)
+            row["bills"] = max(5, int(rr.uniform(300, 900) * scale))
+        return rows
+    if group == "asset_type":                          # roads dominate; sub-counts add up
+        for row in rows:
+            rr = _rng(*key, "asset", row["asset_type"])
+            n = max(5, int(rr.uniform(120, 260) * scale * {"Roads": 1.0, "Bridges": .35, "Buildings": .45}[row["asset_type"]]))
+            if "inspections" in row:
+                sat, imp = int(n * rr.uniform(.55, .7)), int(n * rr.uniform(.18, .3))
+                row.update(satisfactory=sat, requires_improvement=imp, unsatisfactory=max(0, n - sat - imp), inspections=n)
+            if "audits" in row:
+                issues = int(n * rr.uniform(2, 4)); sub = int(issues * rr.uniform(.55, .85))
+                row.update(audits=n, issues_raised=issues, atr_submitted=sub, atr_pending=issues - sub)
+        if rows and "inspections" in rows[0]:            # rescale so grades match the grade-distribution card
+            g = {x["grade"]: x["inspections"] for x in rows_for(_SIBLING(t, "quality.grade_distribution"), p, params)}
+            tot = {"satisfactory": g.get("Satisfactory", 0), "requires_improvement": g.get("Satisfactory Improvement Required", 0),
+                   "unsatisfactory": g.get("Unsatisfactory", 0)}
+            for k, want in tot.items():
+                have = sum(x[k] for x in rows) or 1
+                for x in rows:
+                    x[k] = round(x[k] * want / have)
+            for x in rows:
+                x["inspections"] = x["satisfactory"] + x["requires_improvement"] + x["unsatisfactory"]
+        if rows and "audits" in rows[0]:                 # rescale so totals match the safety audit card
+            card = rows_for(_SIBLING(t, "safety.kpi_audits"), p, params)[0]
+            fa = card["audits"] / max(1, sum(x["audits"] for x in rows)); fi = card["issues_raised"] / max(1, sum(x["issues_raised"] for x in rows))
+            for x in rows:
+                x["audits"] = max(1, round(x["audits"] * fa)); iss = max(1, round(x["issues_raised"] * fi)); sub = round(iss * x["atr_submitted"] / max(1, x["issues_raised"]))
+                x.update(issues_raised=iss, atr_submitted=sub, atr_pending=iss - sub)
+        rows.sort(key=lambda x: -x.get("inspections", x.get("audits", 0)))
+        return rows
+    if {"contractors", "suppliers", "registered"} <= set(cols):
+        for i, row in enumerate(rows):
+            rr = _rng(*key, "sup", i)
+            row["suppliers"] = int(row["contractors"] * rr.uniform(.15, .45))
+            row["registered"] = row["contractors"] + row["suppliers"]
+    if group == "dlp_status":
+        for row, w in zip(rows, (1.0, 1.6, .25)):
+            row["works"] = max(3, int(_rng(*key, row["dlp_status"]).uniform(90, 160) * scale * w))
+    if {"allotment", "progressive_expenditure", "excess_over_allotment"} <= set(cols):
+        for i, row in enumerate(rows):
+            rr = _rng(*key, "wb", i)
+            row["allotment"] = round(rr.uniform(60, 900) * max(scale, .3), 2)
+            row["progressive_expenditure"] = round(row["allotment"] * rr.uniform(.55, 1.12), 2)
+            row["excess_over_allotment"] = round(row["progressive_expenditure"] - row["allotment"], 2)
     if group in ("grade", "rsa_grade"):                 # realistic shape: most inspections are satisfactory
         w = {"Satisfactory": 1.0, "Satisfactory Improvement Required": .45, "Unsatisfactory": .12, "(ungraded)": .2,
              "Safe": .9, "Needs minor improvement": 1.0, "Needs major improvement": .4, "Unsafe — urgent action": .12}
@@ -248,6 +321,17 @@ def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
             rows.append({"financial_year": f"{y}-{str(y + 1)[-2:]}", "budget_allocation": bud,
                          "expenditure": round(bud * util, 2), "utilisation_pct": round(util * 100, 1)})
         return rows
+    if cols and cols[0] == "financial_year" and "budget_allocation" not in cols:     # one row per FY, gentle growth
+        rows = []
+        for i in range(min(limit, 8)):
+            y = 2025 - i
+            rr = _rng(*key, "fyrow", y)
+            grow = (1 - .09 * i) * (.5 if i == 0 else 1)           # current FY part-done
+            row = {"financial_year": f"{y}-{str(y + 1)[-2:]}"}
+            for c in cols[1:]:
+                row[c] = round(rr.uniform(900, 1400) * scale * max(.2, grow), 2) if ("km" in c or "length" in c) else max(1, int(rr.uniform(60, 140) * scale * max(.2, grow)))
+            rows.append(row)
+        return rows
     if "project_id" in cols:                 # same work → same title/division everywhere (Work Trace links)
         for row in rows:
             w = work(row["project_id"])
@@ -256,6 +340,8 @@ def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
                     row[c] = w[c]
             # remember list-level facts so the work's trace agrees with the list it was opened from
             _HINTS[row["project_id"]] = {k: row[k] for k in ("progress_pct",) if k in row}
+    if group in KEEP_ORDER:
+        return rows
     m = re.search(r"order by\s+(?:[a-z_]+\.)?([a-z_]+)(\s+desc)?", t.sql, re.I)
     if m and m.group(1) in cols:
         col, desc = m.group(1), bool(m.group(2))
@@ -305,6 +391,16 @@ def entity_values() -> dict:
 
 # ── Work Trace (demo) ───────────────────────────────────────────────
 _HINTS: dict = {}
+_PACK_TEMPLATES: dict = {}
+
+
+def _SIBLING(t: Template, tid: str) -> Template:
+    """Another template of the same domain pack (for cross-card coherence in sample data)."""
+    if tid not in _PACK_TEMPLATES:
+        from engine.config import settings
+        from engine.domain import load_domain
+        _PACK_TEMPLATES.update(load_domain(settings.DOMAIN_DIR).templates)
+    return _PACK_TEMPLATES[tid]
 
 
 def work(pid: int) -> dict:

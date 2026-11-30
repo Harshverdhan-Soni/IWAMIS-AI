@@ -78,6 +78,7 @@ export function LineChart({ rows, x, value, labels = {}, height = 220 }) {
   }, [])
   if (!rows?.length) return <div className="empty">No data to chart.</div>
   const pts = [...rows].sort((a, b) => String(a[x]).localeCompare(String(b[x])))
+  const xl = (v) => (x === 'month' ? monthLabel(v) : String(v))      // e.g. financial years stay "2024-25"
   const pad = { l: 52, r: 22, t: 14, b: 26 }
   const iw = w - pad.l - pad.r, ih = height - pad.t - pad.b
   const vmax = Math.max(...pts.map((p) => p[value] || 0), 1) * 1.1
@@ -103,7 +104,7 @@ export function LineChart({ rows, x, value, labels = {}, height = 220 }) {
           </g>
         ))}
         {pts.map((p, i) => ((i % step === 0 && last - i >= step * 0.6) || i === last) &&
-          <text key={i} x={X(i)} y={height - 8} textAnchor={i === last ? 'end' : i === 0 ? 'start' : 'middle'} className="ch-axis">{monthLabel(p[x])}</text>)}
+          <text key={i} x={X(i)} y={height - 8} textAnchor={i === last ? 'end' : i === 0 ? 'start' : 'middle'} className="ch-axis">{xl(p[x])}</text>)}
         <path d={area} fill={NAVY} opacity="0.07" />
         <path d={path} fill="none" stroke={NAVY} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         <circle cx={X(last)} cy={Y(pts[last][value])} r="4" fill={NAVY} stroke="#fff" strokeWidth="2" />
@@ -113,7 +114,7 @@ export function LineChart({ rows, x, value, labels = {}, height = 220 }) {
         </>}
       </svg>
       {hover !== null && <div className="ch-tip" style={{ left: Math.min(X(hover) + 10, w - 170), top: Math.max(4, Y(pts[hover][value]) - 46) }}>
-        <b>{monthLabel(pts[hover][x])}</b><span>{labels[value] || human(value)}: {fmt(pts[hover][value])}</span></div>}
+        <b>{xl(pts[hover][x])}</b><span>{labels[value] || human(value)}: {fmt(pts[hover][value])}</span></div>}
     </div>
   )
 }
@@ -166,6 +167,8 @@ export function ColumnsChart({ rows, x, series = [], labels = {}, height = 240 }
   const Y = (v) => pad.t + ih - ((v || 0) / vmax) * ih
   const ticks = [0, .25, .5, .75, 1].map((f) => vmax / 1.1 * f)
   const lab0 = labels[series[0]]
+  const maxCh = Math.max(4, Math.floor(slot / 6.2))
+  const fit = (t) => (t.length > maxCh ? t.slice(0, maxCh - 1) + '…' : t)     // full name in the tooltip
   return (
     <div className="ch-box" ref={box} onMouseLeave={() => setHover(null)}>
       <div className="col-legend">{series.map((s, k) => <span key={s}><i style={{ background: SERIES[k] }} />{labels[s] || human(s)}</span>)}</div>
@@ -179,7 +182,7 @@ export function ColumnsChart({ rows, x, series = [], labels = {}, height = 240 }
             const v = p[s] || 0, y = Y(v), h = Math.max(1, pad.t + ih - y), bx = gx(i) + k * (bw + gap)
             return <path key={s} fill={SERIES[k]} d={`M${bx},${pad.t + ih}V${y + Math.min(4, h)}Q${bx},${y} ${bx + Math.min(4, bw / 2)},${y}H${bx + bw - Math.min(4, bw / 2)}Q${bx + bw},${y} ${bx + bw},${y + Math.min(4, h)}V${pad.t + ih}Z`} />
           })}
-          <text x={pad.l + i * slot + slot / 2} y={height - 9} textAnchor="middle" className="ch-axis">{String(p[x])}</text>
+          <text x={pad.l + i * slot + slot / 2} y={height - 9} textAnchor="middle" className="ch-axis">{fit(String(p[x]))}</text>
         </g>)}
         <line x1={pad.l} x2={w - pad.r} y1={pad.t + ih} y2={pad.t + ih} stroke="#c9d2de" />
       </svg>

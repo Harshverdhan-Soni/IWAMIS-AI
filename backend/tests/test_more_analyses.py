@@ -1,0 +1,44 @@
+# Contractor validity, QC stage reviews, safety planned vs audited, accounting
+# desk delays / work balance, maintenance DLP & length by FY — sample data is
+# coherent and every new analysis is reachable from the assistant.
+import os
+
+from engine import demo
+from engine.auth.rbac import Principal
+from engine.domain import load_domain
+
+pack = load_domain(os.environ["DOMAIN_DIR"])
+S = Principal("s", "dcw", "state")
+rows = lambda tid, params=None: demo.rows_for(pack.templates[tid], S, params or {})
+
+
+def test_safety_planned_vs_audited_adds_up():
+    r = rows("safety.planned_vs_audited")[0]
+    assert r["audits_done"] + r["audits_pending"] == r["audits_planned"] and r["pending_past_schedule"] <= r["audits_pending"]
+
+
+def test_asset_type_breakdowns_add_up():
+    for r in rows("quality.by_asset_type"):
+        assert r["satisfactory"] + r["requires_improvement"] + r["unsatisfactory"] == r["inspections"]
+    for r in rows("safety.audits_by_asset"):
+        assert r["atr_submitted"] + r["atr_pending"] == r["issues_raised"]
+
+
+def test_accounting_rows():
+    desk = rows("billing.bill_desk_delay")
+    assert [d["stage"] for d in desk][0] == "Received → JE" and len(desk) == 6          # natural desk order kept
+    for r in rows("billing.work_balance"):
+        assert abs(r["progressive_expenditure"] - r["allotment"] - r["excess_over_allotment"]) < 0.02
+    for r in rows("contractor.contractors_vs_suppliers"):
+        assert r["contractors"] + r["suppliers"] == r["registered"]
+
+
+def test_length_by_fy_one_row_per_year():
+    fy = [r["financial_year"] for r in rows("maintenance.length_by_fy")]
+    assert fy[0] == "2025-26" and len(fy) == len(set(fy))
+
+
+def test_new_charts_are_featured_on_their_modules():
+    feat = {t.id for t in pack.templates.values() if t.featured}
+    assert {"contractor.validity_buckets", "quality.by_asset_type", "safety.audits_by_asset",
+            "billing.bill_desk_delay", "maintenance.dlp_status", "maintenance.length_by_fy"} <= feat
