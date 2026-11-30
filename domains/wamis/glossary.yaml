@@ -110,8 +110,10 @@ terms:
 
   overall_grade:
     synonyms: [grade, grading, overall grading, quality grade, rating]
-    definition: quality_control.overall_grading, labelled via quality_grade_mst.
-    status: TBC        # confirm overall_grading stores quality_grade_mst.grading_id
+    definition: >
+      quality_control.overall_grading, labelled via quality_grade_mst. Grades used in
+      WAMIS QC reports: Satisfactory, Satisfactory Improvement Required, Unsatisfactory.
+    status: TBC        # grade names confirmed from WAMIS screens; id mapping to confirm on data
 
   running_bill:
     synonyms: [running bill, ra bill, running account bill, bill, bills]
@@ -123,6 +125,31 @@ terms:
     definition: jkpwd.acc_bill_box_txn — bills received in accounts; amount_pass = amount passed.
     status: TBC
 
+  approval_pipeline:
+    synonyms: [pending approvals, pending approval, awaiting approval, pending with, approval status, pending for approval, stuck, pending]
+    definition: >
+      Stage of an item in its approval workflow, derived from which approval
+      fields are filled (no status codes): proposals (AA → TS), EOT requests
+      (requested → verified → approved), RA bills (initiated → verified → approved),
+      bill box (received → accepted → scrutinised → final approval).
+    status: TBC
+
+  road:
+    synonyms: [road, roads, road network]
+    definition: A row in jkpwd.infrastructure_road.
+    weight: 1
+    status: confirmed
+
+  road_category:
+    synonyms: [road category, roads by category, category of road, mdr, odr, national highway, state highway, village road, municipality road]
+    definition: infrastructure_road.road_category → road_category (MDR, MR, NH, ODR, SH, VR …).
+    status: confirmed
+
+  department:
+    synonyms: [department wise, dept wise, department-wise, by department]
+    definition: jkpwd.department (contractor.dept_id, infrastructure *.dept_id).
+    status: confirmed
+
   pci:
     synonyms: [pci, pavement condition, road condition, condition index]
     definition: infrastructure_road.pci_value (Pavement Condition Index).
@@ -131,8 +158,8 @@ terms:
   road_length:
     synonyms: [road length, length of road, km of road, network length]
     definition: Sum of infrastructure_road.length_of_road.
-    unit: TBC          # km or m
-    status: TBC
+    unit: km           # WAMIS road list shows "ROAD LENGTH (IN KM)"
+    status: confirmed
 
 # Integer status codes seen in the schema — meanings MUST be confirmed from
 # the WAMIS application code or with PWD users before templates rely on them.

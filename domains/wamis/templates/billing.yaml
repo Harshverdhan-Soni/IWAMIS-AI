@@ -88,3 +88,47 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 25
+
+  - id: billing.ra_bill_pipeline
+    title: RA bills by stage (initiated → verified → approved)
+    kpi: true
+    terms: [running_bill, approval_pipeline]
+    keywords: [bill status, bills pending, pending bills, bill stage, verification of bill]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT count(*) FILTER (WHERE nullif(trim(b.verified_by),'') IS NULL AND nullif(trim(b.approved_by),'') IS NULL) AS awaiting_verification,
+             count(*) FILTER (WHERE nullif(trim(b.verified_by),'') IS NOT NULL AND nullif(trim(b.approved_by),'') IS NULL) AS awaiting_approval,
+             count(*) FILTER (WHERE nullif(trim(b.approved_by),'') IS NOT NULL) AS approved
+      FROM jkpwd.account_running_account_bill b
+      JOIN jkpwd.project p ON p.project_id = b.project_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      awaiting_verification: Awaiting verification
+      awaiting_approval: Verified, awaiting approval
+      approved: Approved
+    answer: "{awaiting_verification} RA bills await verification, {awaiting_approval} are verified and await approval, and {approved} are approved."
+
+  - id: billing.bill_box_pipeline
+    title: Bill box processing stage (received → accepted → scrutinised → passed)
+    terms: [bill_box, approval_pipeline]
+    keywords: [bill processing, processing stage, scrutiny, scrutinised, pending in accounts]
+    scope: {level: division, column: x.division_id}
+    filters:
+      division: "x.division_id = :division"
+    sql: |
+      SELECT count(*) FILTER (WHERE x.accepted_date IS NULL)                                    AS awaiting_acceptance,
+             count(*) FILTER (WHERE x.accepted_date IS NOT NULL AND x.scrutinization_date IS NULL) AS awaiting_scrutiny,
+             count(*) FILTER (WHERE x.scrutinization_date IS NOT NULL AND x.final_approval_date IS NULL) AS awaiting_final_approval,
+             count(*) FILTER (WHERE x.final_approval_date IS NOT NULL)                          AS finally_approved
+      FROM jkpwd.acc_bill_box_txn x
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      awaiting_acceptance: Awaiting acceptance
+      awaiting_scrutiny: Accepted, awaiting scrutiny
+      awaiting_final_approval: Scrutinised, awaiting final approval
+      finally_approved: Finally approved
+    answer: "In the bill box, {awaiting_acceptance} bills await acceptance, {awaiting_scrutiny} await scrutiny, {awaiting_final_approval} await final approval and {finally_approved} are finally approved."

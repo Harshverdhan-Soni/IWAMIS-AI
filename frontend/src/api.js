@@ -15,9 +15,12 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data
 }
 
+// Indian digit grouping (12,34,567) — same convention as the backend formatter.
 export const fmt = (v) => {
-  if (v === null || v === undefined) return '—'
+  if (v === null || v === undefined || v === '') return '—'
   if (typeof v === 'number') return v.toLocaleString('en-IN', { maximumFractionDigits: 2 })
   if (typeof v === 'boolean') return v ? 'Yes' : 'No'
   return String(v)
 }
+export const isNum = (v) => typeof v === 'number'
+export const human = (k) => k.replaceAll('_', ' ')

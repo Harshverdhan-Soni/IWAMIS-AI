@@ -13,3 +13,15 @@ in place; SAHAYAK-AI was not modified.
 
 New in IWAMIS (SAHAYAK had none): JWT auth + bcrypt, role→module RBAC with row scope,
 domain-pack loader/validator, template renderer, glossary router, entity extraction.
+
+## UI provenance (copied from the IWAMS project, read-only)
+
+Source: `C:\Users\HARSH\eclipse-workspace\IWAMS_building` (not modified).
+
+| IWAMIS file | Origin | Notes |
+|---|---|---|
+| `frontend/public/iwams.png` | `WebContent/assests/iwams.png` | IWAMS logo, unchanged |
+| `frontend/src/theme.css` | `WebContent/common/css/wamis-redesign.css` | same `--wm-*` tokens, NAVY + GOLD chrome, KPI tile palette, data-table and WAMIS Copilot (`.wamis-ai-panel` / `.wai-*`) styling, re-written for React |
+| `frontend/src/components/Sidebar.jsx` | `WebContent/layout/Menu.jsp` | brand header + menu labels/icons |
+| `frontend/src/components/Header.jsx`, `Copilot.jsx` | `WebContent/layout/Header.jsp`, `HomeLayout.jsp` | "WAMIS AI" launcher + "WAMIS Copilot" docked rail |
+| `domains/wamis/modules.yaml` | IWAMS presentation (12 modules) + `Menu.jsp` | names, menu labels, Font Awesome icons |

@@ -61,3 +61,9 @@ def test_af11_end_to_end():
     assert verification.verify_answer(good, block).status == "verified"
     bad = "There are 1,840 proposals worth a total of 22,40,000."
     assert verification.verify_answer(bad, block).status == "flagged"
+
+
+def test_routes_ppt_features():
+    assert top("pending bills") == "billing.ra_bill_pipeline"
+    assert top("roads by category") == "infrastructure.roads_by_category"
+    assert top("department wise contractors") == "contractor.by_department"

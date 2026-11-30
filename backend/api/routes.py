@@ -63,7 +63,7 @@ async def domain_info():
     d = pack.domain
     return {"name": d["name"], "long_name": d.get("long_name"), "theme": d.get("theme", {}),
             "data_as_of": d.get("data_as_of"),
-            "modules": [{**{k: m.get(k) for k in ("id", "name", "phase", "enabled", "summary", "icon")}, "no": m.get("code")}
+            "modules": [{**{k: m.get(k) for k in ("id", "name", "menu_label", "phase", "enabled", "summary", "icon")}, "no": m.get("code")}
                         for m in pack.modules]}
 
 
@@ -80,7 +80,7 @@ def _tpl_meta(t):
 @router.get("/modules")
 async def modules(p: Principal = Depends(current_user)):
     ids = allowed_modules(pack.roles, pack.enabled_modules, p.role)
-    return [{**{k: m.get(k) for k in ("id", "name", "summary", "icon")}, "no": m.get("code"),
+    return [{**{k: m.get(k) for k in ("id", "name", "menu_label", "summary", "icon")}, "no": m.get("code"),
              "templates": [_tpl_meta(t) for t in pack.templates_for(m["id"])]}
             for m in pack.enabled_modules if m["id"] in ids]
 

@@ -163,6 +163,11 @@ def load_domain(domain_dir: str | Path) -> DomainPack:
         if r.get("scope_level") not in ("state", "divisions"):
             problems.append(f"role {rid}: scope_level must be state|divisions")
 
+    for dname, dg in (domain.get("digests") or {}).items():
+        for tid in dg.get("templates", []):
+            if tid not in templates:
+                problems.append(f"digest {dname}: unknown template {tid}")
+
     if problems:
         raise ValueError("Domain pack invalid:\n  - " + "\n  - ".join(problems))
     return DomainPack(root, domain, modules, roles, schema_map, glossary, templates, snapshot)

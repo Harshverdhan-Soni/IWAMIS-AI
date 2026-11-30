@@ -95,3 +95,25 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 25
+
+  - id: execution.eot_pipeline
+    title: EOT requests by stage (requested → verified → approved)
+    kpi: true
+    terms: [eot, approval_pipeline]
+    keywords: [eot pending, pending eot, eot status, verify eot, approve eot]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT count(*) FILTER (WHERE e.verification_date IS NULL AND e.approved_date IS NULL)     AS awaiting_verification,
+             count(*) FILTER (WHERE e.verification_date IS NOT NULL AND e.approved_date IS NULL) AS awaiting_approval,
+             count(*) FILTER (WHERE e.approved_date IS NOT NULL)                                AS decided
+      FROM jkpwd.project_extend_time_request e
+      JOIN jkpwd.project p ON p.project_id = e.project_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      awaiting_verification: Awaiting verification
+      awaiting_approval: Verified, awaiting approval
+      decided: Approved / decided
+    answer: "{awaiting_verification} EOT requests await verification, {awaiting_approval} are verified and await approval, and {decided} have been decided."

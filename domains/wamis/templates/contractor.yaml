@@ -64,3 +64,21 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 20
+
+  - id: contractor.by_department
+    title: Department-wise contractors
+    terms: [contractor, department]
+    keywords: [department wise, dept wise, by department]
+    scope: {level: public}
+    filters: {}
+    sql: |
+      SELECT coalesce(dp.department_name,'(unspecified)') AS department, count(*) AS contractors,
+             count(*) FILTER (WHERE c.enlistment_valid >= current_date) AS valid_enlistment
+      FROM jkpwd.contractor c
+      LEFT JOIN jkpwd.department dp ON dp.department_id = c.dept_id
+      WHERE true {{scope}} {{filters}}
+      GROUP BY dp.department_name
+      ORDER BY contractors DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 25

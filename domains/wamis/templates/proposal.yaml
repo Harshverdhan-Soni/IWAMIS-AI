@@ -69,3 +69,25 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 20
+
+  - id: proposal.approval_stage
+    title: Proposal approval stage (AA / TS)
+    kpi: true
+    terms: [approval_pipeline, aa, ts]
+    keywords: [approval stage, pending approvals, approval status, where are proposals]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+      district: "p.district = :district"
+    sql: |
+      SELECT count(*) FILTER (WHERE p.aa_approval_date IS NULL)                              AS awaiting_aa,
+             count(*) FILTER (WHERE p.aa_approval_date IS NOT NULL AND p.ts_approval_date IS NULL) AS awaiting_ts,
+             count(*) FILTER (WHERE p.ts_approval_date IS NOT NULL)                          AS ts_accorded
+      FROM jkpwd.project p
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      awaiting_aa: Awaiting AA
+      awaiting_ts: AA done, awaiting TS
+      ts_accorded: TS accorded
+    answer: "{awaiting_aa} proposals are awaiting Administrative Approval, {awaiting_ts} have AA and await Technical Sanction, and {ts_accorded} have Technical Sanction."

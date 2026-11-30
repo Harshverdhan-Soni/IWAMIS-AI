@@ -12,7 +12,7 @@ Built as **engine + domain pack**:
 | Engine | `backend/engine/` | Domain-agnostic: orchestrator, template executor, RBAC, JWT auth, AF-11 verifier, tiered LLM router, audit. Seeded from SAHAYAK-AI @ `b109a34` (see `docs/ENGINE_PROVENANCE.md`). |
 | Domain pack | `domains/wamis/` | Everything WAMIS: modules, roles, schema map (allowlist + PII denylist), glossary / semantic layer, per-module query templates, theme. |
 | API | `backend/api/`, `backend/main.py` | FastAPI: login, modules, KPIs, analyses, chat, audit, user admin. |
-| UI | `frontend/` | React (Vite): login → role-filtered dashboard → module analytics + chat. |
+| UI | `frontend/` | React (Vite) in the WAMIS look (navy + gold, same sidebar/menu/icons, KPI tiles) with the **WAMIS Copilot** docked rail wired to the backend. |
 
 **Isolation:** own compose project `iwamis`, own Postgres (`iwamis-db`, 127.0.0.1:5440),
 ports 8010/3010, volume `iwamis_pgdata`, network `iwamis-net`. Shares only the host Ollama.

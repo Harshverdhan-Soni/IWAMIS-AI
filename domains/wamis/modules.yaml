@@ -1,12 +1,15 @@
 # ============================================================
 #  WAMIS module registry — the 12 IWAMS modules (from the IWAMS
 #  product presentation). phase: 1 = built now, 1b = next, later = out of scope for now.
-#  Only modules with phase 1 (or enabled: true) are served by the API.
+#  Only modules with enabled: true are served by the API.
+#  menu_label + icon mirror the WAMIS app sidebar (Font Awesome 5 classes).
 # ============================================================
 modules:
   - id: hr
     code: "01"
     name: Human Resource Management
+    menu_label: "Human Resource"      # label used in the WAMIS sidebar (layout/Menu.jsp)
+    icon: "fas fa-users"
     phase: later
     enabled: false
     note: Org/role tables may be read for RBAC scoping only; no HR analytics in Phase 1.
@@ -14,79 +17,94 @@ modules:
   - id: contractor
     code: "02"
     name: Contractor Information System
+    menu_label: "Contractor Mgmt."      # label used in the WAMIS sidebar (layout/Menu.jsp)
+    icon: "fas fa-file-contract"
     phase: 1
     enabled: true
-    icon: hardhat
     summary: Enlisted contractors, class/category, validity and blacklisting.
 
   - id: infrastructure
     code: "03"
     name: Infrastructure Management (Road, Bridge, Buildings)
+    menu_label: "Infrastructure Mgmt."      # label used in the WAMIS sidebar (layout/Menu.jsp)
+    icon: "fas fa-road"
     phase: 1
     enabled: true
-    icon: road
     summary: Asset register — roads, bridges, buildings — with condition indicators.
 
   - id: proposal
     code: "04"
     name: Project / Work Proposal
+    menu_label: "Project Proposal"      # label used in the WAMIS sidebar (layout/Menu.jsp)
+    icon: "fas fa-project-diagram"
     phase: 1
     enabled: true
-    icon: file
     summary: Proposals, Administrative Approval (AA) and Technical Sanction (TS).
 
   - id: tendering
     code: "05"
     name: Tendering & BOQ
+    menu_label: "Tendering & BoQ"      # label used in the WAMIS sidebar (layout/Menu.jsp)
+    icon: "fas fa-file-invoice"
     phase: 1
     enabled: true
-    icon: gavel
     summary: Tenders, estimated vs allotted cost, contracts awarded.
 
   - id: execution
     code: "06"
     name: Project Execution
+    menu_label: "Project Execution"      # label used in the WAMIS sidebar (layout/Menu.jsp)
+    icon: "fas fa-cogs"
     phase: 1
     enabled: true
-    icon: progress
     summary: Physical progress, delays, Extension of Time (EOT).
 
   - id: quality
     code: "07"
     name: Quality Control
+    menu_label: "Quality Control"      # label used in the WAMIS sidebar (layout/Menu.jsp)
+    icon: "fas fa-desktop"
     phase: 1
     enabled: true
-    icon: check
     summary: Quality inspections, overall grading, test reports.
 
   - id: billing
     code: "08"
     name: Billing and Accounting
+    menu_label: "Financial Mgmt."      # label used in the WAMIS sidebar (layout/Menu.jsp)
+    icon: "fas fa-rupee-sign"
     phase: 1
     enabled: true
-    icon: rupee
     summary: Running/final bills, bill box, passed amounts, scheme allocations.
 
   - id: maintenance
     code: "09"
     name: Maintenance
+    menu_label: "Maintenance"      # label used in the WAMIS sidebar (layout/Menu.jsp)
+    icon: "fas fa-wrench"
     phase: 1b
     enabled: false
 
   - id: safety
     code: "10"
     name: Safety Audit (Road, Bridge, Buildings)
+    menu_label: "Safety and Audit"      # label used in the WAMIS sidebar (layout/Menu.jsp)
+    icon: "fas fa-sign"
     phase: 1b
     enabled: false
 
   - id: snow
     code: "11"
     name: Snow Clearance
+    menu_label: "Snow Clearance"      # label used in the WAMIS sidebar (layout/Menu.jsp)
+    icon: "fas fa-snowplow"
     phase: 1b
     enabled: false
 
   - id: citizen
     code: "12"
     name: Citizen's Charter
+    menu_label: "Citizen's Charter"      # label used in the WAMIS sidebar (layout/Menu.jsp)
+    icon: "fas fa-hands-helping"
     phase: later
     enabled: false

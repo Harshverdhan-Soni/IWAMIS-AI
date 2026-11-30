@@ -23,6 +23,7 @@ allowed_tables:
   - jkpwd.infrastructure_bridge
   - jkpwd.infrastructure_building
   - jkpwd.infrastructure_culvert
+  - jkpwd.road_category
   # 04 proposal / 06 execution
   - jkpwd.project
   - jkpwd.project_stages
@@ -68,6 +69,10 @@ entities:
     table: jkpwd.finance_scheme
     id: scheme_id
     name: scheme_name
+  road_category:
+    table: jkpwd.road_category
+    id: road_category_id
+    name: road_category_name
   contractor_class:
     table: jkpwd.contractor_class
     id: contractor_class_id

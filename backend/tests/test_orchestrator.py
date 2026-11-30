@@ -65,3 +65,24 @@ def test_accounts_cannot_reach_execution(monkeypatch):
     acc = Principal("a", "accounts", "divisions", (12,))
     res = _run(orchestrator.answer(pack, EntityIndex(), acc, "Which works are delayed?"))
     assert res["template"] is None or not res["template"].startswith("execution")
+
+
+def test_pending_approvals_digest_respects_rbac(monkeypatch):
+    seen = []
+
+    async def fake_select(sql, params):
+        seen.append(sql)
+        return [{"a": 1}]
+
+    monkeypatch.setattr(orchestrator, "run_select", fake_select)
+    monkeypatch.setattr(settings, "LLM_ENABLED", False)
+    acc = Principal("a", "accounts", "divisions", (12,))           # billing, tendering, contractor only
+    res = _run(orchestrator.answer(pack, EntityIndex(), acc, "What are my pending approvals?"))
+    assert res["shape"] == "digest"
+    assert {x["module"] for x in res["parts"]} == {"billing"}      # proposal/execution skipped
+    ee = Principal("e", "ee", "divisions", (12,))
+    res = _run(orchestrator.answer(pack, EntityIndex(), ee, "What are my pending approvals?"))
+    assert {x["module"] for x in res["parts"]} == {"proposal", "execution", "billing"}
+    # module-specific wording goes to the specific template, not the digest
+    res = _run(orchestrator.answer(pack, EntityIndex(), ee, "EOT pending verification"))
+    assert res["template"] == "execution.eot_pipeline"

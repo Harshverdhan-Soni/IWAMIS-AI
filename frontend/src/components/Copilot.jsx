@@ -1,0 +1,73 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { api, fmt } from '../api.js'
+import DataTable from './DataTable.jsx'
+
+// Same structure and class names as the WAMIS Copilot rail (layout/HomeLayout.jsp:
+// #wamisAiPanel / .wai-*), now wired to the IWAMIS-AI backend.
+const QUICK = [
+  ['Pending approvals', 'What are my pending approvals?'],
+  ['Delayed works', 'Which works are delayed?'],
+  ['Expiring contractors', 'Contractors whose enlistment is expiring'],
+  ['Poor roads', 'Roads in poor condition'],
+]
+
+function Badge({ v }) {
+  if (!v) return null
+  if (v.status === 'verified') return <span className="wai-badge ok"><i className="fas fa-shield-halved" /> Figures verified against WAMIS data</span>
+  if (v.status === 'flagged') return <span className="wai-badge warn"><i className="fas fa-triangle-exclamation" /> AI text withheld — computed figures shown</span>
+  return <span className="wai-badge ok"><i className="fas fa-calculator" /> Computed from WAMIS data</span>
+}
+
+function BotMsg({ r, ask }) {
+  return (
+    <div className="wai-msg bot">
+      {r.answer}
+      {r.shape === 'table' && r.rows?.length > 0 && <DataTable rows={r.rows} labels={r.labels} compact />}
+      {r.shape === 'digest' && r.parts?.map((p) => (
+        <div key={p.template} className="wai-part"><b>{p.title}</b>
+          {Object.entries(p.rows?.[0] || {}).map(([k, v]) => <div className="kv" key={k}><span>{p.labels?.[k] || k}</span><b>{fmt(v)}</b></div>)}
+        </div>
+      ))}
+      <div><Badge v={r.verification} /></div>
+      {r.suggestions?.length > 0 && <div className="btns" style={{ marginTop: 8 }}>{r.suggestions.map((s) => <button key={s.id} className="wai-chip" onClick={() => ask(s.title)}>{s.title}</button>)}</div>}
+      {r.template && <div className="meta">Analysis: {r.title}{r.scope ? ` · ${r.scope}` : ''}</div>}
+    </div>
+  )
+}
+
+export default function Copilot({ open, onClose, module, moduleName, name = 'WAMIS Copilot' }) {
+  const [msgs, setMsgs] = useState([])
+  const [q, setQ] = useState('')
+  const [busy, setBusy] = useState(false)
+  const body = useRef(null); const input = useRef(null)
+  useEffect(() => { body.current && (body.current.scrollTop = body.current.scrollHeight) }, [msgs, busy])
+  useEffect(() => { if (open) setTimeout(() => input.current?.focus(), 60) }, [open])
+
+  const ask = async (text) => {
+    const message = (text ?? q).trim(); if (!message || busy) return
+    setQ(''); setBusy(true); setMsgs((m) => [...m, { me: true, text: message }])
+    try { const r = await api('/chat', { method: 'POST', body: { message, module } }); setMsgs((m) => [...m, { r }]) }
+    catch (e) { setMsgs((m) => [...m, { r: { answer: e.message } }]) }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <aside className={`wamis-ai-panel${open ? ' open' : ''}`} aria-hidden={!open}>
+      <div className="wai-head">
+        <div className="wai-orb"><i className="fas fa-wand-magic-sparkles" /></div>
+        <div className="wai-head-txt"><b>{name}</b><small>AI assistant · online</small></div>
+        <button className="wai-x" type="button" onClick={onClose} aria-label="Close"><i className="fas fa-xmark" /></button>
+      </div>
+      <div className="wai-body" ref={body}>
+        <div className="wai-msg bot"><b>Namaskar</b>{'\n'}Ask me about {moduleName ? <b>{moduleName}</b> : 'any of your modules'} — works, proposals, tenders, bills, quality or contractors. Every figure I give is computed from WAMIS records.</div>
+        {msgs.map((m, i) => m.me ? <div key={i} className="wai-msg me">{m.text}</div> : <BotMsg key={i} r={m.r} ask={ask} />)}
+        {busy && <div className="wai-msg bot"><span className="typing"><span /><span /><span /></span></div>}
+      </div>
+      <div className="wai-quick">{QUICK.map(([l, t]) => <button key={l} className="wai-chip" type="button" onClick={() => ask(t)}>{l}</button>)}</div>
+      <div className="wai-input">
+        <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask()} placeholder="Ask WAMIS…" maxLength={500} />
+        <button type="button" onClick={() => ask()} disabled={busy} aria-label="Send"><i className="fas fa-paper-plane" /></button>
+      </div>
+    </aside>
+  )
+}

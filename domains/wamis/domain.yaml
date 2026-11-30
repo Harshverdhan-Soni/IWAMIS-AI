@@ -14,12 +14,25 @@ data_source_label: WAMIS            # used in AF-11 verification notes
 # confirm the real cut-off from max(created_on) after restore.
 data_as_of: "TBC after restore (dump internal name: jkpwd_2025_12_31)"
 
-theme:                               # IWAMS navy + gold
-  primary: "#0B2545"
-  accent: "#C9A227"
-  surface: "#F5F7FA"
-  text: "#13213C"
-  logo_text: "IWAMIS·AI"
+theme:                               # mirrors WAMIS common/css/wamis-redesign.css (NAVY + GOLD)
+  primary: "#0d2c5f"
+  primary_600: "#0a2650"
+  primary_soft: "#eaeef6"
+  gold: "#c8962a"
+  gold_lt: "#e0b24a"
+  gold_soft: "#faf3e2"
+  ink: "#14202e"
+  text: "#233242"
+  muted: "#6b7a8c"
+  line: "#e6eaf0"
+  bg: "#f4f6fa"
+  brand: "IWAMIS"                    # sidebar brand, like "IWAMS <gold>Assam</gold>"
+  brand_gold: "AI"
+  dept: "Public Works Department"    # Cinzel gold headline (wm-dept)
+  dept_sub: "J&K PWD data · IWAMS"   # wm-dept-sub
+  logo: "/iwams.png"                 # copied from IWAMS WebContent/assests/iwams.png
+  copilot_name: "WAMIS Copilot"      # same name/launcher as the WAMIS app header panel
+  copilot_launcher: "WAMIS AI"
 
 verification:
   # digit runs preceded by these prefixes are record ids, not figures
@@ -38,3 +51,14 @@ narration:
     4. You recommend only; you never claim to take an action.
     5. Formal, concise English. At most 5 sentences, then a short bullet list if rows are given.
   max_rows_in_prompt: 15
+
+# Cross-module digests: one question → several templates (each still RBAC-
+# checked; templates the user cannot access are skipped). Used by the
+# Copilot quick chip "Pending approvals".
+digests:
+  pending_approvals:
+    title: Pending approvals across modules
+    trigger_terms: [approval_pipeline]
+    # fires only when no module-specific term (eot, running_bill, bill_box…) is present
+    unless_terms: [eot, running_bill, bill_box, aa, ts, tender, contractor]
+    templates: [proposal.approval_stage, execution.eot_pipeline, billing.ra_bill_pipeline, billing.bill_box_pipeline]

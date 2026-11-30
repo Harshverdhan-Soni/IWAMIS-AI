@@ -4,7 +4,7 @@ templates:
   - id: infrastructure.kpi_assets
     title: Asset register
     kpi: true
-    terms: [road_length, pci]
+    terms: [road_length, pci, road]
     keywords: [assets, how many roads, bridges, buildings, asset summary]
     scope: {level: division, column: r.division_id}
     filters:
@@ -21,15 +21,15 @@ templates:
     shape: scalar
     labels:
       roads: Roads
-      total_road_length: Total road length (unit TBC)
+      total_road_length: Total road length (km)
       avg_pci: Average PCI
       bridges: Bridges
       buildings: Buildings
-    answer: "The register holds {roads} roads with a total length of {total_road_length}, average PCI {avg_pci}; plus {bridges} bridges and {buildings} buildings."
+    answer: "The register holds {roads} roads with a total length of {total_road_length} km, average PCI {avg_pci}; plus {bridges} bridges and {buildings} buildings."
 
   - id: infrastructure.poor_roads
     title: Roads in poorest condition (lowest PCI)
-    terms: [pci]
+    terms: [pci, road]
     keywords: [poor condition, worst roads, low pci, repair needed, maintenance priority]
     scope: {level: division, column: r.division_id}
     filters:
@@ -49,7 +49,7 @@ templates:
 
   - id: infrastructure.roads_by_division
     title: Road network by division
-    terms: [road_length]
+    terms: [road_length, road]
     keywords: [by division, division wise, road network]
     scope: {level: division, column: r.division_id}
     filters:
@@ -66,3 +66,23 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 25
+
+  - id: infrastructure.roads_by_category
+    title: Roads by category (MDR, NH, SH, ODR …)
+    terms: [road_category, road_length, road]
+    keywords: [by category, category wise, categorywise, type of road]
+    scope: {level: division, column: r.division_id}
+    filters:
+      district: "r.district_id = :district"
+      division: "r.division_id = :division"
+    sql: |
+      SELECT coalesce(rc.road_category_name,'(unspecified)') AS road_category, count(*) AS roads,
+             round(coalesce(sum(r.length_of_road),0)::numeric,2) AS total_length_km
+      FROM jkpwd.infrastructure_road r
+      LEFT JOIN jkpwd.road_category rc ON rc.road_category_id = r.road_category
+      WHERE true {{scope}} {{filters}}
+      GROUP BY rc.road_category_name
+      ORDER BY total_length_km DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 20

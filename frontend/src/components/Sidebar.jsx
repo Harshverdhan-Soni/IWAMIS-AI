@@ -1,0 +1,41 @@
+import React from 'react'
+
+// Mirrors WAMIS layout/Menu.jsp: brand header (logo, IWAMS-style brand, gold
+// divider, Cinzel department), section headings, Font Awesome menu items.
+export default function Sidebar({ domain, modules, active, onOpen }) {
+  const t = domain?.theme || {}
+  const allowed = new Set(modules.map((m) => m.id))
+  const later = (domain?.modules || []).filter((m) => !m.enabled)
+  return (
+    <nav className="side-navbar">
+      <div className="sidenav-header">
+        <img className="wm-brand-logo" src={t.logo || '/iwams.png'} alt="IWAMS" />
+        <div className="wm-brand">{t.brand || 'IWAMIS'} <span className="wm-brand-gold">{t.brand_gold || 'AI'}</span></div>
+        <div className="wm-divider" aria-hidden="true" />
+        <span className="wm-dept">{t.dept}</span>
+        <span className="wm-dept-sub">{t.dept_sub}</span>
+      </div>
+      <h5 className="sidenav-heading">Main</h5>
+      <ul className="side-menu">
+        <li><a className={active === 'home' ? 'active' : ''} onClick={() => onOpen('home')}><i className="fas fa-home" />Home</a></li>
+      </ul>
+      <h5 className="sidenav-heading">Modules</h5>
+      <ul className="side-menu">
+        {modules.map((m) => (
+          <li key={m.id}><a className={active === m.id ? 'active' : ''} onClick={() => onOpen(m.id)} title={m.name}>
+            <i className={m.icon || 'fas fa-circle'} />{m.menu_label || m.name}</a></li>
+        ))}
+      </ul>
+      {later.length > 0 && <>
+        <h5 className="sidenav-heading">Coming next</h5>
+        <ul className="side-menu">
+          {later.map((m) => (
+            <li key={m.id}><a className="disabled" title={`${m.name} — phase ${m.phase}`}>
+              <i className={m.icon || 'fas fa-circle'} />{m.menu_label || m.name}<span className="phase">{m.phase}</span></a></li>
+          ))}
+        </ul>
+      </>}
+      <div className="s-foot">C-DAC · IWAMIS-AI v0.1</div>
+    </nav>
+  )
+}

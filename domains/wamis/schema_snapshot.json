@@ -1825,6 +1825,10 @@
 "quality_test_report_test_id",
 "road_id"
 ],
+"jkpwd.road_category": [
+"road_category_id",
+"road_category_name"
+],
 "jkpwd.schedules_of_rate": [
 "sechedule_id",
 "item_no",
