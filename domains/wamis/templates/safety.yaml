@@ -168,9 +168,9 @@ templates:
       asset_type: "(:asset_type = 'road' AND coalesce(pl.infrastructure_road_id, 0) > 0) OR (:asset_type = 'bridge' AND coalesce(pl.infrastructure_bridge_id, 0) > 0) OR (:asset_type = 'building' AND coalesce(pl.infrastructure_building_id, 0) > 0)"
     sql: |
       SELECT count(*) AS audits_planned,
-             count(*) FILTER (WHERE pl.audit_id IS NOT NULL) AS audits_done,
-             count(*) FILTER (WHERE pl.audit_id IS NULL) AS audits_pending,
-             count(*) FILTER (WHERE pl.audit_id IS NULL AND pl.audit_scheduled_on < current_date) AS pending_past_schedule
+             count(*) FILTER (WHERE (pl.audit_id IS NOT NULL OR EXISTS (SELECT 1 FROM jkpwd.road_safety_audit a2 WHERE a2.rsa_planning_id = pl.rsa_planning_id))) AS audits_done,
+             count(*) FILTER (WHERE NOT (pl.audit_id IS NOT NULL OR EXISTS (SELECT 1 FROM jkpwd.road_safety_audit a2 WHERE a2.rsa_planning_id = pl.rsa_planning_id))) AS audits_pending,
+             count(*) FILTER (WHERE NOT (pl.audit_id IS NOT NULL OR EXISTS (SELECT 1 FROM jkpwd.road_safety_audit a2 WHERE a2.rsa_planning_id = pl.rsa_planning_id)) AND pl.audit_scheduled_on < current_date) AS pending_past_schedule
       FROM jkpwd.road_safety_audit_planning pl
       LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = pl.infrastructure_road_id
       LEFT JOIN jkpwd.infrastructure_bridge b ON b.infrastructure_bridge_id = pl.infrastructure_bridge_id
