@@ -51,6 +51,8 @@ async def check_data(a):
         t0 = time.time()
         try:
             out = await run_select(sql, b)
+            import json as _json
+            _json.dumps(out, allow_nan=False, default=str)      # what the browser receives must be valid JSON
             note = ""
             if t.shape == "scalar" and out:
                 note = "; ".join(f"{k}={v}" for k, v in out[0].items())[:200]

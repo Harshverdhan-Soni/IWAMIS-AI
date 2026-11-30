@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from decimal import Decimal
 from datetime import date, datetime
 
@@ -55,8 +56,15 @@ StateBase = declarative_base()
 
 
 def _jsonable(v):
+    # Source data can hold Infinity / NaN in numeric columns (e.g. project.progress). JSON cannot
+    # carry them, so they are passed on as the database's own text ("Infinity", "NaN") — shown
+    # exactly as recorded, never replaced by a number.
     if isinstance(v, Decimal):
+        if not v.is_finite():
+            return "NaN" if v.is_nan() else ("-Infinity" if v < 0 else "Infinity")
         return float(v)
+    if isinstance(v, float) and not math.isfinite(v):
+        return "NaN" if math.isnan(v) else ("-Infinity" if v < 0 else "Infinity")
     if isinstance(v, (date, datetime)):
         return v.isoformat()
     return v

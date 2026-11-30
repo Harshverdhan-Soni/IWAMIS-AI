@@ -41,3 +41,12 @@ def test_narration_with_an_invented_number_is_withheld():
     block = "RESULT: Works delayed\n- Works delayed: 141"
     assert verification.verify_answer("141 works are delayed.", block).status == "verified"
     assert verification.verify_answer("1,410 works are delayed.", block).status == "flagged"
+
+
+def test_non_finite_source_values_are_passed_as_recorded_text():
+    import json
+    from decimal import Decimal
+    from engine.db import _jsonable
+    vals = [_jsonable(x) for x in (float("inf"), float("-inf"), float("nan"), Decimal("Infinity"), Decimal("NaN"), Decimal("7.5"))]
+    assert vals == ["Infinity", "-Infinity", "NaN", "Infinity", "NaN", 7.5]
+    json.dumps(vals, allow_nan=False)                          # always valid JSON
