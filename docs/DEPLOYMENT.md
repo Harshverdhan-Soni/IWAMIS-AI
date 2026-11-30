@@ -81,3 +81,25 @@ The map's base tiles are loaded by each user's browser from `map.tile_url` in
 `domains/wamis/domain.yaml` (default: OpenStreetMap). Browsers on a network without internet will
 see the points on a plain grid. OpenStreetMap's public tile servers are for light use only — for
 production, host a tile server inside the department network and set `tile_url` to it.
+
+## Switching the server to real figures (figure integrity)
+
+Run on the server as `hwtuser2`, in `~/IWAMIS-AI`. Touches only the `iwamis` compose project.
+
+1. `git pull` · check the dump is there: `ls -lh ~/iwamis-data/` (else copy it — section 2).
+2. In `.env` set real values for `IWAMIS_PG_SUPERUSER_PASSWORD`, `IWAMIS_RO_PASSWORD`, `IWAMIS_APP_PASSWORD`
+   (`openssl rand -base64 24 | tr -d '/+='`), and check `IWAMIS_DUMP_DIR`, `IWAMIS_DUMP_FILE`, `IWAMIS_PGDATA_DIR`.
+3. Restore (evening; 10–40 min; DB capped at 2 CPU / 4 GB): `bash scripts/setup_db.sh`
+   — refuses to overwrite an existing restore; grants the read-only role only allow-listed tables and
+   only their non-PII columns (`scripts/grants.sql`).
+4. Switch to real data and forbid generated figures:
+   ```bash
+   sed -i 's/^DATA_MODE=.*/DATA_MODE=dump/; s/^REQUIRE_SOURCE_DATA=.*/REQUIRE_SOURCE_DATA=true/' .env
+   docker compose -p iwamis --profile db up -d --build
+   ```
+5. Verify every analysis on the real data:
+   `docker compose -p iwamis exec iwamis-backend python cli.py check-data`
+   (report saved in `IWAMIS-AI/data/check_data_*.csv`). Any FAIL is fixed in the template — a card
+   that cannot be computed shows "Data unavailable", never a made-up number.
+
+Users and the audit log are kept (SQLite in `IWAMIS-AI/data/`).

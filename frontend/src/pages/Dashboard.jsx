@@ -49,7 +49,6 @@ export default function Dashboard({ modules, onOpen, home, onTrace }) {
       {home?.budget?.rows?.length > 0 && (() => { const b = home.budget; return (
         <div className="card" style={{ marginBottom: 14 }}>
           <div className="card-header"><i className="fas fa-scale-balanced" />{b.title}
-            <span className="sub" style={{ margin: '0 0 0 auto', fontWeight: 500 }}>latest year is part-spent</span>
             <Download csv={() => downloadCSV(b.rows, b.labels, b.title, { template: b.template, scope: b.scope })}
               png={() => downloadPNG(specFor(b.chart, b.rows, null, b.labels), b.title, b.scope, { template: b.template })}
               svg={() => downloadSVG(specFor(b.chart, b.rows, null, b.labels), b.title, b.scope, { template: b.template })} /></div>

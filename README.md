@@ -5,6 +5,10 @@ Management System, PWD). Officers ask plain-English questions; every figure is c
 SQL from WAMIS data; a small local model only routes and narrates; every narrated number
 is verified (AF-11) before it is shown.
 
+> **★ Core principle — figure integrity:** no figure may ever be made up; every figure shown must be
+> inferred from the source data (see `docs/ARCHITECTURE.md`). Sample data exists only for UI building
+> and review; production sets `DATA_MODE=dump` and `REQUIRE_SOURCE_DATA=true`.
+
 **Standalone — never connects to the live IWAMS application.** Two data modes:
 
 | `DATA_MODE` | Data | Needs |

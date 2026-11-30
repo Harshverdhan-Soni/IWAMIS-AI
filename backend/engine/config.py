@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     # Show a data-source note in the UI (banner + scope line). Off by default:
     # the client-facing UI does not mention "demo". Turn on for internal reviews.
     SHOW_DATA_NOTICE: bool = False
+    # Figure integrity: true = refuse to run on generated sample data (set in production)
+    REQUIRE_SOURCE_DATA: bool = False
 
     # Read-only WAMIS data DB (restored dump). Connect as the SELECT-only role.
     DATA_DB_URL: str = "postgresql+asyncpg://iwamis_ro:change-me@localhost:5440/iwamis_jkpwd"

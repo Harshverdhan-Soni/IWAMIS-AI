@@ -20,6 +20,10 @@ app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.CO
 
 @app.on_event("startup")
 async def startup():
+    if settings.REQUIRE_SOURCE_DATA and settings.DATA_MODE == "demo":
+        # Figure integrity: production must never show generated figures
+        raise RuntimeError("REQUIRE_SOURCE_DATA=true but DATA_MODE=demo — refusing to serve generated sample "
+                           "figures. Set DATA_MODE=dump (restored dump) or connect the read-only source DB.")
     log.info(f"domain pack '{pack.domain['id']}': {len(pack.templates)} templates, "
              f"{len(pack.enabled_modules)} enabled modules — DATA_MODE={settings.DATA_MODE}")
     try:

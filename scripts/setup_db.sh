@@ -5,7 +5,7 @@
 #  - creates iwamis_jkpwd (restored dump) + iwamis_state (app tables)
 #  - creates roles: iwamis_ro (SELECT-only, read-only by default), iwamis_app
 #  - restores the dump with --no-owner --no-privileges (never runs as its owners)
-#  - grants SELECT only on Phase-1 schemas (jkpwd, actpay, public); NOT ahis*/hrms
+#  - grants SELECT only on allow-listed tables and only their non-PII columns (scripts/grants.sql)
 #  - writes row counts + data-freshness to logs/
 #  Refuses to run if iwamis_jkpwd already exists (no overwrite, no drop).
 #  Run in the evening; container is capped at 2 CPU / 4 GB to protect SAHAYAK.
@@ -53,13 +53,8 @@ docker exec iwamis-db pg_restore -U postgres -h 127.0.0.1 -d iwamis_jkpwd \
   --no-owner --no-privileges --jobs 2 --verbose "/dump/$IWAMIS_DUMP_FILE" > "logs/restore_$TS.log" 2>&1 \
   || echo "  pg_restore reported errors — review logs/restore_$TS.log (extension 'already exists' warnings are harmless)"
 
-echo "[4/6] Granting SELECT-only on Phase-1 schemas to iwamis_ro ..."
-$PSQL -d iwamis_jkpwd <<'SQL'
-REVOKE ALL ON DATABASE iwamis_jkpwd FROM PUBLIC;
-GRANT CONNECT ON DATABASE iwamis_jkpwd TO iwamis_ro;
-GRANT USAGE ON SCHEMA jkpwd, actpay, public TO iwamis_ro;
-GRANT SELECT ON ALL TABLES IN SCHEMA jkpwd, actpay TO iwamis_ro;
-SQL
+echo "[4/6] Granting SELECT on allow-listed tables (non-PII columns only) to iwamis_ro ..."
+$PSQL -d iwamis_jkpwd < scripts/grants.sql > "logs/grants_$TS.log" 2>&1
 
 echo "[5/6] ANALYZE + row counts ..."
 $PSQL -d iwamis_jkpwd -c "ANALYZE;"

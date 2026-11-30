@@ -1,5 +1,21 @@
 # Architecture
 
+## ★ Core principle — figure integrity (most important feature)
+
+**No figure shown by IWAMS AI may ever be made up. Every number must be inferred from the source data.**
+
+- Every figure (tile, chart, table, badge, forecast, map point, download) is computed by a reviewed,
+  validated SQL template against the source database, through the read-only role.
+- The language model never produces figures: it only picks an analysis and narrates the computed
+  block; AF-11 (strict) withholds any narration containing a number that is not in the computed data.
+- Forecasts are computed in code from the source history, and labelled as forecasts with their range
+  and backtested accuracy.
+- UI text must not state facts about the data that are not computed (no hard-coded claims).
+- **Sample data (`DATA_MODE=demo`) is generated, not inferred**: it exists only to build and review
+  the UI without a database. It must never be presented as real figures. Production runs `dump`
+  (restored dump) or the read-only live connection, with `REQUIRE_SOURCE_DATA=true` so the backend
+  refuses to start in demo mode.
+
 IWAMS AI (repo IWAMIS-AI) is standalone: it never connects to the live IWAMS application.
 
 ## Data modes
