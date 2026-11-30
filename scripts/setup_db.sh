@@ -15,7 +15,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f .env ] || { echo "Missing .env (copy .env.example, fill secrets)"; exit 1; }
 set -a; . ./.env; set +a
-: "${IWAMIS_DUMP_DIR:?}" "${IWAMIS_DUMP_FILE:?}" "${IWAMIS_RO_PASSWORD:?}" "${IWAMIS_APP_PASSWORD:?}"
+: "${IWAMIS_DUMP_DIR:?}" "${IWAMIS_DUMP_FILE:?}" "${IWAMIS_RO_PASSWORD:?}" "${IWAMIS_APP_PASSWORD:?}" "${IWAMIS_PGDATA_DIR:?}"
+case "$IWAMIS_PGDATA_DIR" in /home/*) ;; *) echo "[STOP] IWAMIS_PGDATA_DIR must be under /home (root disk is nearly full)"; exit 1;; esac
+mkdir -p "$IWAMIS_PGDATA_DIR"
+if [ -n "$(ls -A "$IWAMIS_PGDATA_DIR" 2>/dev/null)" ] && ! docker ps --format '{{.Names}}' | grep -qx iwamis-db; then
+  echo "[note] $IWAMIS_PGDATA_DIR is not empty — reusing the existing IWAMIS database files"; fi
+echo "Free space: $(df -h --output=avail /home | tail -1) on /home, $(df -h --output=avail / | tail -1) on /"
 [ -f "$IWAMIS_DUMP_DIR/$IWAMIS_DUMP_FILE" ] || { echo "Dump not found: $IWAMIS_DUMP_DIR/$IWAMIS_DUMP_FILE"; exit 1; }
 mkdir -p logs; TS=$(date +%Y%m%d_%H%M%S)
 DC="docker compose -p iwamis"

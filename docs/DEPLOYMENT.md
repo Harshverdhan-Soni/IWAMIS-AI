@@ -8,7 +8,7 @@ Server: `192.168.3.2`, user `hwtuser2`. SAHAYAK-AI lives in `~/projects/SAHAYAK-
 | Compose project / network | default / `sahayak-net` | `iwamis` / `iwamis-net` |
 | Containers | ihrms-postgres, sahayak-postgres, sahayak-backend, sahayak-frontend | iwamis-db, iwamis-backend, iwamis-frontend |
 | Ports | 5434, 5436, 8000, 3000 | 5440 (localhost), 8010 (localhost), 3010 |
-| Volumes | ihrms_pgdata, sahayak_pgdata, hf_cache | iwamis_pgdata |
+| DB storage | volumes ihrms_pgdata, sahayak_pgdata, hf_cache | bind folder `/home/hwtuser2/iwamis-data/pgdata` (root disk is ~95% full) |
 | Secrets | `~/sahayak-deploy/.env` | `~/iwamis-deploy/.env` |
 
 **Always pass `-p iwamis`** (or run from the IWAMIS-AI folder) so compose can never address SAHAYAK containers.
@@ -49,7 +49,7 @@ Open `http://192.168.3.2:3010`. Create officer accounts with
 `cli.py create-user ee.jammu --role ee --divisions 12,14` (division ids from `jkpwd.division`).
 
 ## LLM (shared host Ollama)
-Pull the small models once if missing: `ollama pull llama3.2:3b` and `ollama pull llama3.1:8b`.
+Phase 1 uses `llama3.1:8b`, which the shared Ollama already has — **no new model pull** (Ollama storage is on the nearly full root disk).
 IWAMIS uses `keep_alive=5m`, so it never pins GPU memory used by SAHAYAK's 70B model. Set
 `LLM_ENABLED=false` to run fully deterministic (no model at all) — answers are still correct,
 just less conversational.

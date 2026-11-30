@@ -15,7 +15,7 @@ Built as **engine + domain pack**:
 | UI | `frontend/` | React (Vite) in the WAMIS look (navy + gold, same sidebar/menu/icons, KPI tiles) with the **WAMIS Copilot** docked rail wired to the backend. |
 
 **Isolation:** own compose project `iwamis`, own Postgres (`iwamis-db`, 127.0.0.1:5440),
-ports 8010/3010, volume `iwamis_pgdata`, network `iwamis-net`. Shares only the host Ollama.
+ports 8010/3010, DB files in `/home/hwtuser2/iwamis-data/pgdata`, network `iwamis-net`. Shares only the host Ollama.
 Nothing here touches SAHAYAK-AI or the NHM databases.
 
 - Design (module map, dashboard, analytics, semantic layer): `docs/PHASE1_DESIGN.md`

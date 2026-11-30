@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     # LLM (host Ollama, shared — never reconfigured by IWAMIS)
     LLM_ENABLED: bool = True
     OLLAMA_BASE_URL: str = "http://localhost:11434"
-    LLM_FAST_MODEL: str = "llama3.2:3b"     # routing fallback + narration
+    LLM_FAST_MODEL: str = "llama3.1:8b"     # routing fallback + narration (already in shared Ollama)
     LLM_HEAVY_MODEL: str = "llama3.1:8b"    # escalation only
     LLM_TIMEOUT_S: float = 60.0
     LLM_NUM_CTX: int = 4096

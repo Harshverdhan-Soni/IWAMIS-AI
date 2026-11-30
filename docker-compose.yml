@@ -1,6 +1,8 @@
 # ============================================================
 #  IWAMIS-AI — fully separate from SAHAYAK-AI on the same server.
 #  Own compose project ("iwamis"), network, volumes, ports, secrets.
+#  Database files live in a bind-mounted folder on /home (IWAMIS_PGDATA_DIR),
+#  because the server's root disk is nearly full.
 #  Uses NONE of: sahayak-net, ihrms_pgdata, sahayak_pgdata, hf_cache,
 #  ports 3000/8000/5434/5436, ~/sahayak-deploy/.env.
 #  Ollama on the host is SHARED (called over HTTP, never reconfigured).
@@ -18,7 +20,7 @@ services:
     environment:
       POSTGRES_PASSWORD: ${IWAMIS_PG_SUPERUSER_PASSWORD:?set in .env}
     volumes:
-      - iwamis_pgdata:/var/lib/postgresql/data
+      - ${IWAMIS_PGDATA_DIR:?set in .env}:/var/lib/postgresql/data   # on /home, NOT the root disk
       - ${IWAMIS_DUMP_DIR:?set in .env}:/dump:ro          # dump folder, read-only
     ports:
       - "127.0.0.1:5440:5432"                              # localhost-only
@@ -44,7 +46,7 @@ services:
       JWT_SECRET: "${JWT_SECRET:?set in .env}"
       OLLAMA_BASE_URL: "http://host.docker.internal:11434"
       LLM_ENABLED: "${LLM_ENABLED:-true}"
-      LLM_FAST_MODEL: "${LLM_FAST_MODEL:-llama3.2:3b}"
+      LLM_FAST_MODEL: "${LLM_FAST_MODEL:-llama3.1:8b}"
       LLM_HEAVY_MODEL: "${LLM_HEAVY_MODEL:-llama3.1:8b}"
       LLM_KEEP_ALIVE: "${LLM_KEEP_ALIVE:-5m}"
       CORS_ORIGINS: "${CORS_ORIGINS:-http://192.168.3.2:3010}"
@@ -66,10 +68,6 @@ services:
     ports:
       - "3010:80"
     networks: [iwamis-net]
-
-volumes:
-  iwamis_pgdata:
-    name: iwamis_pgdata
 
 networks:
   iwamis-net:
