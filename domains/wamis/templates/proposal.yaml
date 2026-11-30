@@ -49,6 +49,8 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 20
+    chart: {type: hbar, label: project_title, value: days_since_aa, unit: " days"}
+
 
   - id: proposal.by_scheme
     title: Sanctioned works and amount by scheme
@@ -69,6 +71,9 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 20
+    chart: {type: hbar, label: scheme_name, value: sanctioned_amount}
+    featured: true
+
 
   - id: proposal.approval_stage
     title: Proposal approval stage (AA / TS)
@@ -91,3 +96,35 @@ templates:
       awaiting_ts: AA done, awaiting TS
       ts_accorded: TS accorded
     answer: "{awaiting_aa} proposals are awaiting Administrative Approval, {awaiting_ts} have AA and await Technical Sanction, and {ts_accorded} have Technical Sanction."
+    chart: {type: segments, parts: [awaiting_aa, awaiting_ts, ts_accorded]}
+    featured: true
+
+  - id: proposal.monthly_aa
+    title: Administrative Approvals per month
+    terms: [aa]
+    keywords: [trend, per month, monthly, month wise, over time]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+      district: "p.district = :district"
+    sql: |
+      SELECT to_char(date_trunc('month', p.aa_approval_date), 'YYYY-MM') AS month,
+             count(*) AS aa_approvals,
+             round(coalesce(sum(p.approve_amount),0)::numeric,2) AS sanctioned_amount
+      FROM jkpwd.project p
+      WHERE p.aa_approval_date IS NOT NULL {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY month DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 24
+    chart: {type: line, x: month, value: aa_approvals}
+    featured: true
+    forecast:
+      value: aa_approvals
+      series: Administrative Approvals
+      advice:
+        decline: "Administrative Approvals are projected to fall {abs_change_pct}% vs {basis} (to {next_6_total}). Suggested: follow up proposals pending at higher levels and complete drawings/estimates for proposals awaiting AA."
+        rise: "AA approvals are projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: prepare TS and tender documents early so approved works do not wait."
+        stable: "AA approvals are projected to stay broadly steady ({change_pct}% vs {basis})."
+        seasonal: "Fewest approvals expected in {low_month}."

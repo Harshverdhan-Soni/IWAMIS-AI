@@ -44,6 +44,7 @@ services:
     restart: unless-stopped
     environment:
       DATA_MODE: "${DATA_MODE:-demo}"          # demo = sample data, no DB; dump = restored dump
+      SHOW_DATA_NOTICE: "${SHOW_DATA_NOTICE:-false}"
       DATA_DB_URL: "postgresql+asyncpg://iwamis_ro:${IWAMIS_RO_PASSWORD}@iwamis-db:5432/iwamis_jkpwd"
       STATE_DB_URL: "${STATE_DB_URL:-sqlite+aiosqlite:////app/data/iwamis_state.db}"   # users + audit
       JWT_SECRET: "${JWT_SECRET:?set in .env}"

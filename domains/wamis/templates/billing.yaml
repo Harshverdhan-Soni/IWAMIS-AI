@@ -69,6 +69,8 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 15
+    chart: {type: hbar, label: project_title, value: total_bill_value}
+
 
   - id: billing.scheme_allocation
     title: Scheme allocations by financial year
@@ -110,6 +112,9 @@ templates:
       awaiting_approval: Verified, awaiting approval
       approved: Approved
     answer: "{awaiting_verification} RA bills await verification, {awaiting_approval} are verified and await approval, and {approved} are approved."
+    chart: {type: segments, parts: [awaiting_verification, awaiting_approval, approved]}
+    featured: true
+
 
   - id: billing.bill_box_pipeline
     title: Bill box processing stage (received → accepted → scrutinised → passed)
@@ -132,3 +137,36 @@ templates:
       awaiting_final_approval: Scrutinised, awaiting final approval
       finally_approved: Finally approved
     answer: "In the bill box, {awaiting_acceptance} bills await acceptance, {awaiting_scrutiny} await scrutiny, {awaiting_final_approval} await final approval and {finally_approved} are finally approved."
+    chart: {type: segments, parts: [awaiting_acceptance, awaiting_scrutiny, awaiting_final_approval, finally_approved]}
+    featured: true
+
+  - id: billing.monthly_ra_bills
+    title: RA bill value per month
+    terms: [running_bill]
+    keywords: [trend, per month, monthly, month wise, over time]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT to_char(date_trunc('month', b.dated), 'YYYY-MM') AS month,
+             count(*) AS ra_bills,
+             round(coalesce(sum(b.bill_value),0)::numeric,2) AS bill_value
+      FROM jkpwd.account_running_account_bill b
+      JOIN jkpwd.project p ON p.project_id = b.project_id
+      WHERE b.dated IS NOT NULL {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY month DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 24
+    chart: {type: line, x: month, value: bill_value}
+    featured: true
+    forecast:
+      value: bill_value
+      integer: false
+      series: RA bill value
+      advice:
+        decline: "RA bill value is projected to fall {abs_change_pct}% over the next 6 months (to {next_6_total}) vs {basis}. Suggested: clear RA bills waiting for verification/approval, follow up works with stalled measurement-book entries, and review contractors with no bill in 60 days."
+        rise: "RA bill value is projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: confirm funds/LOC under the relevant heads in advance and plan bill-box scrutiny capacity before {peak_month}."
+        stable: "RA bill value is projected to stay broadly steady ({change_pct}% vs {basis}) at about {next_6_total} over the next 6 months."
+        seasonal: "Lowest billing month expected: {low_month}; highest: {peak_month}."

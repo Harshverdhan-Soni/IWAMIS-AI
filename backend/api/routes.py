@@ -14,7 +14,7 @@ from engine.auth.security import create_token, hash_password, throttle, verify_p
 from engine.config import settings
 from engine.db import StateSession
 from engine.models import AppUser
-from engine.orchestrator import answer, run_template, scope_label
+from engine.orchestrator import answer, compute_forecast, run_template, scope_label
 
 router = APIRouter(prefix="/api")
 
@@ -64,6 +64,7 @@ async def domain_info():
     d = pack.domain
     return {"name": d["name"], "long_name": d.get("long_name"), "theme": d.get("theme", {}),
             "data_as_of": d.get("data_as_of"), "data_mode": settings.DATA_MODE,
+            "show_data_notice": settings.SHOW_DATA_NOTICE,
             "modules": [{**{k: m.get(k) for k in ("id", "name", "menu_label", "phase", "enabled", "summary", "icon")}, "no": m.get("code")}
                         for m in pack.modules]}
 
@@ -75,7 +76,9 @@ async def glossary(p: Principal = Depends(current_user)):
 
 # ── modules / dashboard ─────────────────────────────────────────────
 def _tpl_meta(t):
-    return {"id": t.id, "title": t.title, "shape": t.shape, "kpi": t.kpi, "labels": t.labels}
+    return {"id": t.id, "title": t.title, "shape": t.shape, "kpi": t.kpi, "labels": t.labels,
+            "chart": t.chart, "featured": t.featured,
+            "forecast": {"series": t.forecast.get("series", t.title)} if t.forecast else None}
 
 
 @router.get("/modules")
@@ -124,7 +127,21 @@ async def run(template_id: str, req: RunReq, p: Principal = Depends(current_user
         raise HTTPException(403, str(e))
     await log_action(p.username, p.role, f"Run: {t.title}", "Query", "Completed", t.module, template_id)
     return {"template": template_id, "title": t.title, "shape": t.shape, "labels": t.labels,
-            "rows": rows, "scope": scope_label(p, {})}
+            "chart": t.chart, "rows": rows, "scope": scope_label(p, {})}
+
+
+@router.get("/templates/{template_id}/forecast")
+async def forecast_route(template_id: str, p: Principal = Depends(current_user)):
+    t = pack.templates.get(template_id)
+    if not t or not t.forecast:
+        raise HTTPException(404, "No forecast for this analysis")
+    try:
+        f = await compute_forecast(pack, t, p)
+    except AccessDenied as e:
+        await log_action(p.username, p.role, f"Forecast denied: {template_id}", "Denied", "Denied", t.module, template_id)
+        raise HTTPException(403, str(e))
+    await log_action(p.username, p.role, f"Forecast: {t.title}", "Query", "Completed", t.module, template_id)
+    return f
 
 
 # ── chat ────────────────────────────────────────────────────────────

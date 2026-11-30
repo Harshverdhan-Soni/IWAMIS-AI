@@ -62,3 +62,18 @@ def test_rejects_writes(pack):
 def test_module_codes_are_strings(pack):
     # guards the YAML 1.1 pitfall where a key named `no:` loads as boolean False
     assert all(isinstance(m.get("code"), str) for m in pack.modules)
+
+
+def test_charts_valid_and_every_module_has_visuals(pack):
+    from engine.domain import validate_chart
+    for t in pack.templates.values():
+        assert validate_chart(t) == [], t.id
+    for m in pack.enabled_modules:
+        assert any(t.featured for t in pack.templates_for(m["id"])), m["id"]
+
+
+def test_rejects_bad_chart(pack):
+    from engine.domain import validate_chart
+    t = pack.templates["proposal.by_scheme"]
+    bad = Template(**{**t.__dict__, "chart": {"type": "hbar", "label": "scheme_name", "value": "nope"}})
+    assert validate_chart(bad)

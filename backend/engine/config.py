@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     #   demo — realistic SAMPLE rows generated in code (UI design / demos; no database)
     #   dump — the restored J&K PWD dump (offline snapshot) in iwamis-db, read-only
     DATA_MODE: str = "demo"
+    # Show a data-source note in the UI (banner + scope line). Off by default:
+    # the client-facing UI does not mention "demo". Turn on for internal reviews.
+    SHOW_DATA_NOTICE: bool = False
 
     # Read-only WAMIS data DB (restored dump). Connect as the SELECT-only role.
     DATA_DB_URL: str = "postgresql+asyncpg://iwamis_ro:change-me@localhost:5440/iwamis_jkpwd"

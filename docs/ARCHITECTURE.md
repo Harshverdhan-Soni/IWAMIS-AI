@@ -46,3 +46,25 @@ auditable. Guarded NL-to-SQL can be added later as a separate, opt-in path.
 Add an entry to `domains/wamis/templates/<module>.yaml` (sql with `{{scope}}` / `{{filters}}`,
 `terms` from the glossary, `keywords`, `labels`, `answer`). Run `pytest` — the domain-pack test
 checks it against the schema snapshot. No engine code changes.
+
+## Forecasting & early warning (computed in code)
+
+**Monthly outlook** (`engine/forecast.py`, settings in each template's `forecast:` block):
+- History comes from the template's own monthly query (RBAC/scope applied), gaps filled as 0.
+- ≥ 24 months → **Holt-Winters additive** (level + trend + 12-month season — captures the
+  J&K working season / winter dip). 6–23 months → **Holt damped trend**. < 6 → no forecast.
+- Parameters by grid search on one-step-ahead error; **80% range** from residual spread,
+  widened with the horizon (√h).
+- **Backtest:** refit without the last 6 months, compare → accuracy = 100 − WAPE. Below 60%
+  the outlook is flagged "treat with caution".
+- Headline comparison = **same months last year** (seasonal work), else last 6 months.
+- Forecast starts after the **last month present in the data** (the dump is a snapshot).
+- `good_direction` (up/down/neutral) decides whether a change is shown as favourable.
+
+**Suggested provisional measures**: rule text in the domain pack (`advice.decline/rise/stable/
+seasonal`), filled with computed figures — deterministic, auditable, labelled "for officer
+decision". The LLM may narrate the forecast; AF-11 verifies every figure it uses.
+
+**Delay-risk early warning** (`execution.delay_risk_*`): for ongoing works not yet past their due
+date, projected completion = commence + elapsed × 100 ÷ progress%. Works whose projection lands
+after the due date are listed with the projected slip, so action can be taken while it still helps.

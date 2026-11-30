@@ -64,3 +64,34 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 20
+    chart: {type: hbar, label: tender_title, value: allotted_amount}
+
+  - id: tendering.monthly_tenders
+    title: Tenders floated per month
+    terms: [tender]
+    keywords: [trend, per month, monthly, month wise, over time]
+    scope: {level: division, column: t.division}
+    filters:
+      division: "t.division = :division"
+    sql: |
+      SELECT to_char(date_trunc('month', t.tender_date), 'YYYY-MM') AS month,
+             count(*) AS tenders,
+             round(coalesce(sum(t.estimated_cost),0)::numeric,2) AS estimated_cost
+      FROM jkpwd.tender t
+      WHERE t.tender_date IS NOT NULL {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY month DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 24
+    chart: {type: line, x: month, value: tenders}
+    featured: true
+    forecast:
+      value: tenders
+      series: tenders floated
+      good_direction: neutral
+      advice:
+        decline: "Tenders floated are projected to fall {abs_change_pct}% vs {basis} (to {next_6_total}). Suggested: check proposals with AA but no TS, so sanctioned works are ready to tender."
+        rise: "Tender volume is projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: plan evaluation-committee slots and BOQ vetting for {peak_month}."
+        stable: "Tender volume is projected to stay broadly steady ({change_pct}% vs {basis})."
+        seasonal: "Busiest tendering month expected: {peak_month}."

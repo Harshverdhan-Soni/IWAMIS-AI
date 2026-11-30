@@ -33,9 +33,9 @@ export default function App() {
           <a onClick={() => setActive('home')}>Home</a>
           {mod && <><span className="sep">›</span><span className="active">{mod.menu_label || mod.name}</span></>}
         </div>
-        {domain && (domain.data_mode === 'demo'
-          ? <div className="notice demo"><i className="fas fa-flask" /><b>Demo mode</b> — sample data generated for UI design. Not connected to the live IWAMS application or the dump.</div>
-          : <div className="notice"><i className="fas fa-database" />Offline snapshot of the J&amp;K PWD database ({domain.data_as_of}). Not connected to the live IWAMS application. Figures are computed from these records; AI text is checked against them.</div>)}
+        {domain?.show_data_notice && (domain.data_mode === 'demo'
+          ? <div className="notice demo"><i className="fas fa-circle-info" />Figures shown are sample data for review.</div>
+          : <div className="notice"><i className="fas fa-database" />Offline snapshot of the J&amp;K PWD database ({domain.data_as_of}).</div>)}
         <main className="content">
           {mod ? <ModulePage key={mod.id} module={mod} onAsk={() => setAiOpen(true)} />
                : <Dashboard modules={modules} onOpen={setActive} />}

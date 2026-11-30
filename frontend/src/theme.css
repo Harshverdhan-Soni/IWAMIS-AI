@@ -175,3 +175,51 @@ table.wm-table{border-collapse:separate;border-spacing:0;width:100%;font-size:13
 .login-form input:focus{outline:none;border-color:#0d2c5f;box-shadow:0 0 0 3px rgba(13,44,95,.15)}
 .login-form .btn{width:100%;margin-top:20px;padding:11px}
 @media(max-width:760px){.login-card{grid-template-columns:1fr}.login-side{border-right:0;border-bottom:3px solid var(--wm-gold)}}
+
+/* ---------- Charts (WAMIS look; thin marks, hairline grid, surface gaps) ---------- */
+.ch-box{position:relative;width:100%}
+.ch-axis{font-size:11px;fill:#6b7a8c;font-family:inherit}
+.ch-note{font-size:11.5px;color:var(--wm-muted);margin-top:6px}
+.ch-tip{position:absolute;pointer-events:none;background:#14202e;color:#fff;border-radius:8px;padding:7px 10px;font-size:12px;box-shadow:0 8px 20px rgba(20,32,46,.25);z-index:5;display:flex;flex-direction:column;gap:2px;max-width:280px}
+.ch-tip b{font-weight:700}
+.hbar{display:flex;flex-direction:column;gap:6px}
+.hbar-row{display:grid;grid-template-columns:minmax(110px,46%) 1fr 74px;align-items:center;gap:10px;font-size:12.5px;padding:2px 0;border-radius:6px}
+.hbar-row:hover{background:#f4f6fa}
+.hbar-label{color:var(--wm-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbar-track{height:14px;display:flex;align-items:center}
+.hbar-fill{height:14px;border-radius:0 4px 4px 0;transition:width .3s}
+.hbar-row:hover .hbar-fill{background:#c8962a!important}
+.hbar-val{text-align:right;font-weight:700;color:var(--wm-ink);font-variant-numeric:tabular-nums}
+.hbar.compact .hbar-row{grid-template-columns:minmax(80px,42%) 1fr 56px;font-size:11.5px}
+.hbar.compact .hbar-track,.hbar.compact .hbar-fill{height:10px}
+.seg{display:flex;gap:2px;height:28px;border-radius:4px;overflow:hidden}
+.seg.mini{height:12px}
+.seg-block{display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;min-width:3px;border-radius:4px}
+.seg-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:12px;color:var(--wm-text)}
+.seg-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.seg-legend b{margin-left:4px;color:var(--wm-ink)}
+.viz-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));align-items:start}
+.viz-card .card-body{min-height:60px}
+.section-title{font-weight:800;color:var(--wm-ink);font-size:15px;margin:22px 0 10px;display:flex;align-items:center;gap:8px}
+.section-title i{color:var(--wm-gold)}
+
+/* ---------- Forecast ---------- */
+.fc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:10px}
+.fc-stats div{background:#f7f9fc;border:1px solid var(--wm-line);border-radius:10px;padding:8px 10px}
+.fc-stats span{display:block;font-size:11px;color:var(--wm-muted);text-transform:uppercase;letter-spacing:.03em;font-weight:700}
+.fc-stats b{font-size:17px;color:var(--wm-ink)}
+.fc-chg{font-weight:800;white-space:nowrap}
+.fc-chg.good{color:#15795b}.fc-chg.bad{color:#a8443d}.fc-chg.flat{color:var(--wm-muted)}
+.fc-legend{display:flex;gap:16px;font-size:11.5px;color:var(--wm-text);margin-top:2px}
+.fc-legend i{display:inline-block;width:18px;height:0;vertical-align:middle;margin-right:6px;border-top:2px solid #0d2c5f}
+.fc-legend i.dash{border-top-style:dashed}
+.fc-legend i.band{height:10px;border:0;background:rgba(13,44,95,.14);border-radius:2px}
+.fc-advice{margin-top:12px;background:var(--wm-gold-soft);border:1px solid #efdcae;border-radius:10px;padding:10px 12px}
+.fc-advice-h{font-weight:800;color:#7a5a12;font-size:13px;display:flex;align-items:center;gap:7px}
+.fc-advice-h span{margin-left:auto;font-weight:600;font-size:11px;background:#fff;border:1px solid #efdcae;border-radius:20px;padding:2px 8px}
+.fc-advice ul{margin:8px 0 0;padding-left:18px;font-size:12.5px;line-height:1.55;color:var(--wm-text)}
+.outlook-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--wm-line);cursor:pointer;font-size:13px}
+.outlook-row:last-child{border-bottom:0}
+.outlook-row:hover{background:#f7f9fc}
+.outlook-row .nm i{color:var(--wm-gold);margin-right:8px;width:16px;text-align:center}
+.outlook-row .tot{font-weight:800;color:var(--wm-ink);font-variant-numeric:tabular-nums}

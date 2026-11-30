@@ -69,10 +69,12 @@ PPT = {"contractor": "Contractor dashboard: registered contractors, status, vali
        "quality": "2-tier quality check, quality grading, inspection reports",
        "billing": "Initiate RA/final bill → verification → approval → processing → passed; bill box"}
 for m in en:
-    L.append(f"### {m['code']} {m['name']}\n\n_PPT features:_ {PPT.get(m['id'],'')}\n\n| Analysis | Type | Row scope |\n|---|---|---|")
+    L.append(f"### {m['code']} {m['name']}\n\n_PPT features:_ {PPT.get(m['id'],'')}\n\n| Analysis | Type | Chart | Row scope |\n|---|---|---|---|")
+    CH = {"hbar": "ranked bars", "line": "trend line", "segments": "stage bar"}
     for x in tpl.get(m["id"], []):
         sc = "department-wide" if x["scope"]["level"] == "public" else f"`{x['scope']['column']}`"
-        L.append(f"| {x['title']} | {'**KPI tiles**' if x.get('kpi') else x['shape']} | {sc} |")
+        ch = CH.get((x.get("chart") or {}).get("type"), "—") + (" ★" if x.get("featured") else "") + (" + 6-month forecast" if x.get("forecast") else "")
+        L.append(f"| {x['title']} | {'**KPI tiles**' if x.get('kpi') else x['shape']} | {ch} | {sc} |")
     L.append("")
 dg = dom.get("digests", {})
 if dg:
@@ -80,6 +82,8 @@ if dg:
     for k, v in dg.items():
         L.append(f"- **{v['title']}** — runs `{'`, `'.join(v['templates'])}`; templates outside the user's modules are skipped.")
     L.append("")
+L.append("**Forecasting:** monthly series marked *+ 6-month forecast* get an outlook card (Holt-Winters seasonal / damped trend, 80% range, backtested accuracy, comparison vs same months last year) and rule-based suggested measures for officer decision. Execution adds a per-work **delay-risk** early warning (projected completion at current pace).\n")
+L.append("★ = shown in the module's *Visual analytics* section. Chart forms: ranked horizontal bars (one hue) for rankings, a stage bar (sequential navy ramp, legend with values) for workflow stages, a single-series trend line with crosshair for monthly trends. Every chart has hover tooltips and its table underneath.\n")
 L.append("## 4. RBAC matrix\n")
 mids = [m["id"] for m in en]
 L.append("| Role | Scope | " + " | ".join(mids) + " |"); L.append("|---|---|" + "---|" * len(mids))

@@ -55,6 +55,8 @@ def rank(pack: DomainPack, question: str, allowed_modules: list[str],
             score += 2
         if any(_has(w, ql) for w in mod.get("name", "").lower().split() if len(w) > 4):
             score += 1
+        if "forecast" in terms and t.forecast:     # forecasting question → forecastable series
+            score += 5
         if t.shape == "table" and wants_list:
             score += 2
         if t.shape == "scalar" and wants_count:

@@ -12,7 +12,7 @@ import re
 from datetime import date, timedelta
 
 from engine.auth.rbac import Principal
-from engine.domain import Template
+from engine.domain import Template, output_columns
 
 DIVISIONS = [(12, "R&B Division Jammu South"), (14, "R&B Division Kathua"), (15, "R&B Division Udhampur"),
              (21, "R&B Division Srinagar"), (22, "R&B Division Anantnag"), (23, "R&B Division Baramulla"),
@@ -42,29 +42,6 @@ GROUP_KEYS = {"division_name": [n for _, n in DIVISIONS], "scheme_name": [n for 
 def _rng(*parts) -> random.Random:
     h = hashlib.sha256("|".join(map(str, parts)).encode()).hexdigest()
     return random.Random(int(h[:16], 16))
-
-
-def output_columns(sql: str) -> list[str]:
-    """Column aliases of the top-level SELECT list."""
-    m = re.search(r"\bselect\b(.*?)\bfrom\b(?![^()]*\))", sql, re.I | re.S)
-    body = m.group(1) if m else ""
-    items, depth, cur = [], 0, ""
-    for ch in body:
-        depth += ch == "("
-        depth -= ch == ")"
-        if ch == "," and depth == 0:
-            items.append(cur); cur = ""
-        else:
-            cur += ch
-    items.append(cur)
-    cols = []
-    for it in items:
-        it = it.strip()
-        if not it:
-            continue
-        a = re.search(r"\bas\s+([a-z_][a-z0-9_]*)\s*$", it, re.I)
-        cols.append(a.group(1) if a else re.split(r"[.\s]", it)[-1])
-    return cols
 
 
 def _title(r: random.Random) -> str:
@@ -116,7 +93,7 @@ def _value(col: str, r: random.Random, i: int, scale: float):
         return r.choice(DEPTS)
     if c in ("valid_till", "bid_opening_date"):
         return (date.today() + timedelta(days=r.randint(3, 88))).isoformat()
-    if "date" in c or c in ("last_resurfaced", "scheduled_completion"):
+    if "date" in c or c in ("last_resurfaced", "scheduled_completion", "projected_completion"):
         return _date(r)
     if "pct" in c or "progress" in c:
         return round(r.uniform(12, 96), 1)
@@ -124,8 +101,8 @@ def _value(col: str, r: random.Random, i: int, scale: float):
         return r.randint(18, 92) if c == "pci_value" else round(r.uniform(48, 71), 1)
     if c.startswith("days") or c.endswith("_days") or "days_" in c:
         return r.randint(20, 420)
-    if "length" in c:
-        return round(r.uniform(2, 60) * (scale if "total" in c else 1), 2)
+    if "length" in c:     # per-road 2–60 km; grouped totals 40–420 km
+        return round(r.uniform(40, 420) * max(scale, .3), 2) if "total" in c else round(r.uniform(2, 60), 2)
     if any(k in c for k in ("amount", "cost", "value", "allocation")):
         return round(r.uniform(18, 950) * 100000 * scale, 2)
     return max(0, int(r.uniform(5, 400) * scale))
@@ -145,7 +122,7 @@ def _scalar(t: Template, r: random.Random, scale: float) -> dict:
     out = {}
     base = max(20, int(r.uniform(300, 1800) * scale))
     total = prev = prev_amt = None
-    small = ("awaiting", "delayed", "expired", "expiring", "terminated", "blacklisted", "joint", "last_", "barred")
+    small = ("awaiting", "delayed", "expired", "expiring", "terminated", "blacklisted", "joint", "last_", "barred", "slip")
     for k in t.labels:
         kl = k.lower()
         if kl.startswith("avg"):
@@ -167,14 +144,28 @@ def _scalar(t: Template, r: random.Random, scale: float) -> dict:
     return out
 
 
+def _stages(t: Template, r: random.Random, scale: float) -> dict:
+    """Workflow stages: most items have finished; each earlier stage holds fewer."""
+    parts = t.chart["parts"]
+    total = max(20, int(r.uniform(250, 1400) * scale))
+    weights = [r.uniform(.05, .14) for _ in parts[:-1]] + [0]
+    out = {p: max(1, int(total * w)) for p, w in zip(parts, weights)}
+    out[parts[-1]] = max(1, total - sum(out[p] for p in parts[:-1]))
+    return {k: out.get(k, 0) for k in t.labels}
+
+
 def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
     key = (t.id, p.scope_level, tuple(sorted(p.scope_ids)), tuple(sorted((k, str(v)) for k, v in params.items())))
     r = _rng(*key)
     scale = _scale(p, params)
     if t.shape == "scalar":
+        if t.chart and t.chart.get("type") == "segments" and set(t.chart["parts"]) == set(t.labels):
+            return [_stages(t, r, scale)]
         return [_scalar(t, r, scale)]
     cols = output_columns(t.sql)
     limit = max(1, min(int(params.get("limit") or t.default_limit), 200))
+    if cols and cols[0] == "month":                      # monthly trend series
+        return _monthly(t, cols, r, scale, limit)
     group = next((c for c in cols if c in GROUP_KEYS), None) if cols and cols[0] in GROUP_KEYS else None
     n = min(limit, len(GROUP_KEYS[group])) if group else min(limit, r.randint(8, 14))
     rows = []
@@ -184,10 +175,44 @@ def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
         if group:
             row[group] = GROUP_KEYS[group][i]
         rows.append(row)
+    if "projected_slip_days" in cols:        # delay-risk coherence: due in future, projected = due + slip
+        for i, row in enumerate(rows):
+            rr = _rng(*key, "risk", i)
+            due = date.today() + timedelta(days=rr.randint(20, 320))
+            slip = rr.randint(12, 260)
+            row.update(scheduled_completion=due.isoformat(), projected_completion=(due + timedelta(days=slip)).isoformat(),
+                       projected_slip_days=slip, progress_pct=round(rr.uniform(8, 70), 1))
     m = re.search(r"order by\s+(?:[a-z_]+\.)?([a-z_]+)(\s+desc)?", t.sql, re.I)
     if m and m.group(1) in cols:
         col, desc = m.group(1), bool(m.group(2))
         rows.sort(key=lambda x: (x[col] is None, x[col]), reverse=desc)
+    return rows
+
+
+def _monthly(t: Template, cols: list, r: random.Random, scale: float, limit: int) -> list[dict]:
+    """Newest-first months ending Dec 2025 with a gentle trend + seasonality
+    (J&K working season peaks Apr–Oct; winter dip)."""
+    import math
+    n = min(limit, 36)
+    y, m = 2025, 12
+    base = r.uniform(20, 60) * max(scale, .25)
+    rows = []
+    for i in range(n):
+        season = 1 + .35 * math.sin((m - 4) / 12 * 2 * math.pi)
+        level = base * (1 + .015 * (n - i)) * season * r.uniform(.85, 1.15)
+        row = {"month": f"{y}-{m:02d}"}
+        for c in cols[1:]:
+            cl = c.lower()
+            if any(k in cl for k in ("amount", "cost", "value")):
+                row[c] = round(level * r.uniform(9, 14) * 100000, 2)
+            elif "days" in cl:
+                row[c] = int(level * r.uniform(8, 14))
+            else:
+                row[c] = max(0, int(level))
+        rows.append(row)
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
     return rows
 
 

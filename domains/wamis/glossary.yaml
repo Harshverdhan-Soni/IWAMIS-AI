@@ -150,6 +150,22 @@ terms:
     definition: jkpwd.department (contractor.dept_id, infrastructure *.dept_id).
     status: confirmed
 
+  forecast:
+    synonyms: [forecast, forecasting, predict, prediction, projection, projected, outlook, next month, next months, coming months, what is coming, expected next, future, trend ahead]
+    definition: >
+      A 6-month projection computed in code from the monthly history (Holt-Winters seasonal
+      smoothing with ≥24 months, damped trend with 6–23 months), with an 80% range and a
+      6-month backtested accuracy. It starts from the last month present in the data.
+    status: confirmed
+
+  delay_risk:
+    synonyms: [delay risk, at risk, likely to be delayed, will be delayed, likely delay, risk of delay, slipping, projected delay, going to miss]
+    definition: >
+      A work not yet past its due date whose current pace (progress so far ÷ time elapsed)
+      projects completion after the scheduled date. Projected completion =
+      commence date + elapsed time × 100 ÷ progress%.
+    status: TBC        # confirm progress% is physical progress
+
   pci:
     synonyms: [pci, pavement condition, road condition, condition index]
     definition: infrastructure_road.pci_value (Pavement Condition Index).

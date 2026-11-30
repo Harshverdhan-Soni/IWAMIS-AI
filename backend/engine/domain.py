@@ -37,6 +37,9 @@ class Template:
     labels: dict = field(default_factory=dict)
     answer: str = ""
     default_limit: int = 20
+    chart: dict | None = None      # {type: hbar|line|segments, label/x, value, parts, unit}
+    featured: bool = False         # shown in the module's "Visual analytics" section
+    forecast: dict | None = None   # {value, integer, series, advice{decline,rise,stable,seasonal}}
 
 
 @dataclass
@@ -69,6 +72,72 @@ def _load_yaml(p: Path) -> Any:
 
 def _strip_placeholders(sql: str) -> str:
     return PLACEHOLDER_RE.sub(" ", sql)
+
+
+def output_columns(sql: str) -> list[str]:
+    """Column aliases of the top-level SELECT list (used for chart validation + demo data)."""
+    m = re.search(r"\bselect\b(.*?)\bfrom\b(?![^()]*\))", sql, re.I | re.S)
+    body = m.group(1) if m else ""
+    items, depth, cur = [], 0, ""
+    for ch in body:
+        depth += ch == "("
+        depth -= ch == ")"
+        if ch == "," and depth == 0:
+            items.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    items.append(cur)
+    cols = []
+    for it in items:
+        it = it.strip()
+        if not it:
+            continue
+        a = re.search(r"\bas\s+([a-z_][a-z0-9_]*)\s*$", it, re.I)
+        cols.append(a.group(1) if a else re.split(r"[.\s]", it)[-1])
+    return cols
+
+
+def validate_chart(t: Template) -> list[str]:
+    c = t.chart
+    if not c:
+        return [] if not t.featured else ["featured template needs a chart"]
+    kind = c.get("type")
+    if kind == "segments":
+        if t.shape != "scalar":
+            return ["segments chart needs a scalar template"]
+        missing = [x for x in c.get("parts", []) if x not in t.labels]
+        return [f"chart part not in labels: {missing}"] if missing or not c.get("parts") else []
+    if kind in ("hbar", "line"):
+        if t.shape != "table":
+            return [f"{kind} chart needs a table template"]
+        cols = output_columns(t.sql)
+        key = c.get("label") if kind == "hbar" else c.get("x")
+        errs = []
+        if key not in cols:
+            errs.append(f"chart {'label' if kind == 'hbar' else 'x'} '{key}' not an output column")
+        if c.get("value") not in cols:
+            errs.append(f"chart value '{c.get('value')}' not an output column")
+        return errs
+    return [f"unknown chart type {kind}"]
+
+
+def validate_forecast(t: Template) -> list[str]:
+    f = t.forecast
+    if not f:
+        return []
+    cols = output_columns(t.sql)
+    errs = []
+    if t.shape != "table" or not cols or cols[0] != "month":
+        errs.append("forecast needs a monthly table template whose first column is 'month'")
+    if f.get("value") not in cols:
+        errs.append(f"forecast value '{f.get('value')}' not an output column")
+    if f.get("good_direction", "up") not in ("up", "down", "neutral"):
+        errs.append("good_direction must be up|down|neutral")
+    for k in (f.get("advice") or {}):
+        if k not in ("decline", "rise", "stable", "seasonal"):
+            errs.append(f"unknown advice rule {k}")
+    return errs
 
 
 def validate_template(t: Template, schema_map: dict, snapshot: dict) -> list[str]:
@@ -150,7 +219,7 @@ def load_domain(domain_dir: str | Path) -> DomainPack:
             t = Template(module=mod, **raw)
             if t.id in templates:
                 problems.append(f"duplicate template id {t.id}")
-            for e in validate_template(t, schema_map, snapshot):
+            for e in validate_template(t, schema_map, snapshot) + validate_chart(t) + validate_forecast(t):
                 problems.append(f"{t.id}: {e}")
             templates[t.id] = t
 

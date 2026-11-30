@@ -1,16 +1,36 @@
 import React, { useEffect, useState } from 'react'
 import { api, fmt } from '../api.js'
+import { Change } from '../components/ForecastCard.jsx'
+import { compact } from '../components/Charts.jsx'
 
 // Home: one card per permitted module with its headline KPIs (click → module page).
 export default function Dashboard({ modules, onOpen }) {
   const [kpis, setKpis] = useState({})
+  const [outlook, setOutlook] = useState({})
+  const fcTemplates = modules.flatMap((m) => m.templates.filter((t) => t.forecast).map((t) => ({ ...t, module: m })))
   useEffect(() => {
     modules.forEach((m) => api(`/modules/${m.id}/kpis`).then((r) => setKpis((k) => ({ ...k, [m.id]: r }))).catch(() => {}))
+    fcTemplates.forEach((t) => api(`/templates/${t.id}/forecast`).then((r) => setOutlook((o) => ({ ...o, [t.id]: r }))).catch(() => {}))
   }, [modules])
   return (
     <>
       <h1 className="page-title">Dashboard</h1>
       <div className="sub">Modules available to your role. Open a module for its analytics, or ask the WAMIS Copilot.</div>
+      {fcTemplates.length > 0 && <div className="card" style={{ marginBottom: 14 }}>
+        <div className="card-header"><i className="fas fa-wand-magic-sparkles" />Outlook — next 6 months <span className="sub" style={{ margin: '0 0 0 auto', fontWeight: 500 }}>next 6 months vs same months last year · computed from history · click to open</span></div>
+        <div className="card-body" style={{ paddingTop: 4, paddingBottom: 4 }}>
+          {fcTemplates.map((t) => {
+            const f = outlook[t.id]; const m = f?.metrics || {}
+            return (
+              <div key={t.id} className="outlook-row" onClick={() => onOpen(t.module.id)}>
+                <div className="nm"><i className={t.module.icon} />{t.forecast.series[0].toUpperCase() + t.forecast.series.slice(1)} <span className="sub" style={{ margin: 0 }}>· {t.module.menu_label}</span></div>
+                <div className="tot" title={f?.ok ? fmt(m.next_6_total) : ''}>{f ? (f.ok ? compact(m.next_6_total) : '—') : '…'}</div>
+                <div title={f?.ok ? `vs ${m.basis}` : ''}>{f?.ok ? <Change pct={m.headline_change_pct} good={f.good_direction} /> : <span className="sub" style={{ margin: 0 }}>{f ? 'insufficient history' : ''}</span>}</div>
+              </div>
+            )
+          })}
+        </div>
+      </div>}
       <div className="grid">
         {modules.map((m) => {
           const first = kpis[m.id]?.kpis?.find((k) => !k.error)

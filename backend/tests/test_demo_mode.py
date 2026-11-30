@@ -6,6 +6,7 @@ import os
 import pytest
 
 from engine import demo, orchestrator
+from engine.domain import output_columns
 from engine.auth.rbac import AccessDenied, Principal
 from engine.config import settings
 from engine.domain import load_domain
@@ -19,7 +20,7 @@ def test_every_template_generates_rows():
     for t in pack.templates.values():
         rows = demo.rows_for(t, STATE, {})
         assert rows, t.id
-        expected = list(t.labels) if t.shape == "scalar" else demo.output_columns(t.sql)
+        expected = list(t.labels) if t.shape == "scalar" else output_columns(t.sql)
         assert list(rows[0].keys()) == expected, t.id
 
 
@@ -65,7 +66,8 @@ def test_api_flow_demo(monkeypatch, tmp_path):
         mods = c.get("/api/modules", headers=h).json()
         assert {m["id"] for m in mods} >= {"execution", "billing"}
         k = c.get("/api/modules/execution/kpis", headers=h).json()
-        assert k["kpis"] and all(x["error"] is None for x in k["kpis"]) and "DEMO" in k["scope"]
+        assert k["kpis"] and all(x["error"] is None for x in k["kpis"]) and "demo" not in k["scope"].lower()
+        assert c.get("/api/domain").json()["show_data_notice"] is False
         r = c.post("/api/chat", json={"message": "Which works are delayed?"}, headers=h).json()
         assert r["template"] == "execution.delayed_works_list" and r["rows"]
         r = c.post("/api/chat", json={"message": "What are my pending approvals?"}, headers=h).json()
@@ -82,3 +84,8 @@ def test_scalar_subcounts_never_exceed_total():
         counts = [k for k in keys if not any(x in k for x in ("avg", "amount", "cost", "value", "length", "days"))]
         if counts and t.id not in ("proposal.approval_stage", "execution.eot_pipeline", "billing.ra_bill_pipeline", "billing.bill_box_pipeline"):
             assert all(row[k] <= row[counts[0]] for k in counts), (t.id, row)
+
+
+def test_monthly_series_newest_first():
+    rows = demo.rows_for(pack.templates["billing.monthly_ra_bills"], STATE, {})
+    assert len(rows) == 24 and rows[0]["month"] == "2025-12" and rows[-1]["month"] == "2024-01"

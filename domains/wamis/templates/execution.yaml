@@ -52,6 +52,8 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 20
+    chart: {type: hbar, label: project_title, value: days_overdue, unit: " days"}
+
 
   - id: execution.eot_summary
     title: Extension of Time (EOT) requests
@@ -95,6 +97,9 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 25
+    chart: {type: hbar, label: division_name, value: avg_progress_pct, unit: "%"}
+    featured: true
+
 
   - id: execution.eot_pipeline
     title: EOT requests by stage (requested → verified → approved)
@@ -117,3 +122,93 @@ templates:
       awaiting_approval: Verified, awaiting approval
       decided: Approved / decided
     answer: "{awaiting_verification} EOT requests await verification, {awaiting_approval} are verified and await approval, and {decided} have been decided."
+    chart: {type: segments, parts: [awaiting_verification, awaiting_approval, decided]}
+    featured: true
+
+  - id: execution.monthly_eot
+    title: EOT requests per month
+    terms: [eot]
+    keywords: [trend, per month, monthly, month wise, over time]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT to_char(date_trunc('month', e.request_date), 'YYYY-MM') AS month,
+             count(*) AS eot_requests,
+             coalesce(sum(e.approved_days),0) AS days_granted
+      FROM jkpwd.project_extend_time_request e
+      JOIN jkpwd.project p ON p.project_id = e.project_id
+      WHERE e.request_date IS NOT NULL {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY month DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 24
+    chart: {type: line, x: month, value: eot_requests}
+    featured: true
+    forecast:
+      value: eot_requests
+      series: EOT requests
+      good_direction: down     # more extensions = worse
+      advice:
+        rise: "EOT requests are projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: review the works at risk of delay (Delay-risk analysis) and hold progress reviews with their contractors now."
+        decline: "EOT requests are projected to fall {abs_change_pct}% vs {basis} (to {next_6_total}) — fewer schedule overruns expected."
+        stable: "EOT requests are projected to stay broadly steady ({change_pct}% vs {basis})."
+        seasonal: "Most EOT requests expected around {peak_month}."
+
+  - id: execution.delay_risk_kpi
+    title: Delay risk (works projected to miss their due date)
+    kpi: true
+    terms: [delay_risk]
+    keywords: [how many at risk, at risk count, risk summary]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+      district: "p.district = :district"
+    sql: |
+      WITH w AS (
+        SELECT (p.commence_date + make_interval(days => p.scheduled_days))::date AS due,
+               (p.commence_date + (now() - p.commence_date) * (100.0 / greatest(p.progress, 1)))::date AS projected
+        FROM jkpwd.project p
+        WHERE p.commence_date IS NOT NULL AND p.scheduled_days IS NOT NULL
+          AND coalesce(p.progress,0) > 0 AND p.progress < 100
+          AND p.commence_date + make_interval(days => p.scheduled_days) >= now() {{scope}} {{filters}})
+      SELECT count(*) AS ongoing_on_time,
+             count(*) FILTER (WHERE projected > due) AS projected_to_slip,
+             round(avg(projected - due) FILTER (WHERE projected > due)::numeric, 0) AS avg_projected_slip_days
+      FROM w
+    shape: scalar
+    labels:
+      ongoing_on_time: Ongoing works not yet overdue
+      projected_to_slip: Projected to miss due date
+      avg_projected_slip_days: Avg. projected slip (days)
+    answer: "Of {ongoing_on_time} ongoing works not yet overdue, {projected_to_slip} are projected at their current pace to miss their due date, by about {avg_projected_slip_days} days on average."
+
+  - id: execution.delay_risk_list
+    title: Works at risk of delay (projected slip at current pace)
+    terms: [delay_risk, work]
+    keywords: [which works, list, at risk, early warning, intervene]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+      district: "p.district = :district"
+    sql: |
+      SELECT p.project_id, p.project_title, d.division_name,
+             round(p.progress::numeric, 1) AS progress_pct,
+             (p.commence_date + make_interval(days => p.scheduled_days))::date AS scheduled_completion,
+             (p.commence_date + (now() - p.commence_date) * (100.0 / greatest(p.progress, 1)))::date AS projected_completion,
+             ((p.commence_date + (now() - p.commence_date) * (100.0 / greatest(p.progress, 1)))::date
+               - (p.commence_date + make_interval(days => p.scheduled_days))::date) AS projected_slip_days
+      FROM jkpwd.project p
+      LEFT JOIN jkpwd.division d ON d.division_id = p.division
+      WHERE p.commence_date IS NOT NULL AND p.scheduled_days IS NOT NULL
+        AND coalesce(p.progress,0) > 0 AND p.progress < 100
+        AND p.commence_date + make_interval(days => p.scheduled_days) >= now()
+        AND p.commence_date + (now() - p.commence_date) * (100.0 / greatest(p.progress, 1))
+            > p.commence_date + make_interval(days => p.scheduled_days) {{scope}} {{filters}}
+      ORDER BY projected_slip_days DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 20
+    chart: {type: hbar, label: project_title, value: projected_slip_days, unit: " days"}
+    featured: true

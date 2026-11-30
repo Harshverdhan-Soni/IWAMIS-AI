@@ -57,83 +57,94 @@ live IWAMS app stays a placeholder; connecting the two is out of scope.
 
 _PPT features:_ Contractor dashboard: registered contractors, status, validity/expiry, department-wise
 
-| Analysis | Type | Row scope |
-|---|---|---|
-| Contractor register | **KPI tiles** | department-wide |
-| Contractors whose enlistment expires in the next 90 days | table | department-wide |
-| Contractors by class | table | department-wide |
-| Department-wise contractors | table | department-wide |
+| Analysis | Type | Chart | Row scope |
+|---|---|---|---|
+| Contractor register | **KPI tiles** | stage bar ★ | department-wide |
+| Contractors whose enlistment expires in the next 90 days | table | — | department-wide |
+| Contractors by class | table | ranked bars ★ | department-wide |
+| Department-wise contractors | table | ranked bars ★ | department-wide |
 
 ### 03 Infrastructure Management (Road, Bridge, Buildings)
 
 _PPT features:_ Asset repository with condition index; road listing by category; condition-based maintenance priority
 
-| Analysis | Type | Row scope |
-|---|---|---|
-| Asset register | **KPI tiles** | `r.division_id` |
-| Roads in poorest condition (lowest PCI) | table | `r.division_id` |
-| Road network by division | table | `r.division_id` |
-| Roads by category (MDR, NH, SH, ODR …) | table | `r.division_id` |
+| Analysis | Type | Chart | Row scope |
+|---|---|---|---|
+| Asset register | **KPI tiles** | — | `r.division_id` |
+| Roads in poorest condition (lowest PCI) | table | ranked bars | `r.division_id` |
+| Road network by division | table | ranked bars ★ | `r.division_id` |
+| Roads by category (MDR, NH, SH, ODR …) | table | ranked bars ★ | `r.division_id` |
 
 ### 04 Project / Work Proposal
 
 _PPT features:_ AA/TS online approval — progress of approvals monitored at every stage
 
-| Analysis | Type | Row scope |
-|---|---|---|
-| Proposal pipeline (AA / TS) | **KPI tiles** | `p.division` |
-| AA-approved works awaiting Technical Sanction | table | `p.division` |
-| Sanctioned works and amount by scheme | table | `p.division` |
-| Proposal approval stage (AA / TS) | **KPI tiles** | `p.division` |
+| Analysis | Type | Chart | Row scope |
+|---|---|---|---|
+| Proposal pipeline (AA / TS) | **KPI tiles** | — | `p.division` |
+| AA-approved works awaiting Technical Sanction | table | ranked bars | `p.division` |
+| Sanctioned works and amount by scheme | table | ranked bars ★ | `p.division` |
+| Proposal approval stage (AA / TS) | **KPI tiles** | stage bar ★ | `p.division` |
+| Administrative Approvals per month | table | trend line ★ + 6-month forecast | `p.division` |
 
 ### 05 Tendering & BOQ
 
 _PPT features:_ View/add tenders, BOQ, contractor mapping, award, terminate/foreclose
 
-| Analysis | Type | Row scope |
-|---|---|---|
-| Tendering overview | **KPI tiles** | `t.division` |
-| Tenders with bid opening in the next 30 days | table | `t.division` |
-| Contracts awarded (BOQ / agreement) | table | `t.division` |
+| Analysis | Type | Chart | Row scope |
+|---|---|---|---|
+| Tendering overview | **KPI tiles** | — | `t.division` |
+| Tenders with bid opening in the next 30 days | table | — | `t.division` |
+| Contracts awarded (BOQ / agreement) | table | ranked bars | `t.division` |
+| Tenders floated per month | table | trend line ★ + 6-month forecast | `t.division` |
 
 ### 06 Project Execution
 
 _PPT features:_ Physical work progress; apply/verify/approve EOT; work accomplishment
 
-| Analysis | Type | Row scope |
-|---|---|---|
-| Execution overview | **KPI tiles** | `p.division` |
-| Works delayed beyond scheduled completion | table | `p.division` |
-| Extension of Time (EOT) requests | **KPI tiles** | `p.division` |
-| Physical progress by division | table | `p.division` |
-| EOT requests by stage (requested → verified → approved) | **KPI tiles** | `p.division` |
+| Analysis | Type | Chart | Row scope |
+|---|---|---|---|
+| Execution overview | **KPI tiles** | — | `p.division` |
+| Works delayed beyond scheduled completion | table | ranked bars | `p.division` |
+| Extension of Time (EOT) requests | **KPI tiles** | — | `p.division` |
+| Physical progress by division | table | ranked bars ★ | `p.division` |
+| EOT requests by stage (requested → verified → approved) | **KPI tiles** | stage bar ★ | `p.division` |
+| EOT requests per month | table | trend line ★ + 6-month forecast | `p.division` |
+| Delay risk (works projected to miss their due date) | **KPI tiles** | — | `p.division` |
+| Works at risk of delay (projected slip at current pace) | table | ranked bars ★ | `p.division` |
 
 ### 07 Quality Control
 
 _PPT features:_ 2-tier quality check, quality grading, inspection reports
 
-| Analysis | Type | Row scope |
-|---|---|---|
-| Quality inspections | **KPI tiles** | `p.division` |
-| Overall quality grade distribution | table | `p.division` |
-| Most recent quality inspections | table | `p.division` |
+| Analysis | Type | Chart | Row scope |
+|---|---|---|---|
+| Quality inspections | **KPI tiles** | — | `p.division` |
+| Overall quality grade distribution | table | ranked bars ★ | `p.division` |
+| Most recent quality inspections | table | — | `p.division` |
+| Quality inspections per month | table | trend line ★ + 6-month forecast | `p.division` |
 
 ### 08 Billing and Accounting
 
 _PPT features:_ Initiate RA/final bill → verification → approval → processing → passed; bill box
 
-| Analysis | Type | Row scope |
-|---|---|---|
-| Running account bills | **KPI tiles** | `p.division` |
-| Bills received and passed in accounts (bill box) | **KPI tiles** | `x.division_id` |
-| Works with the highest billed value | table | `p.division` |
-| Scheme allocations by financial year | table | department-wide |
-| RA bills by stage (initiated → verified → approved) | **KPI tiles** | `p.division` |
-| Bill box processing stage (received → accepted → scrutinised → passed) | scalar | `x.division_id` |
+| Analysis | Type | Chart | Row scope |
+|---|---|---|---|
+| Running account bills | **KPI tiles** | — | `p.division` |
+| Bills received and passed in accounts (bill box) | **KPI tiles** | — | `x.division_id` |
+| Works with the highest billed value | table | ranked bars | `p.division` |
+| Scheme allocations by financial year | table | — | department-wide |
+| RA bills by stage (initiated → verified → approved) | **KPI tiles** | stage bar ★ | `p.division` |
+| Bill box processing stage (received → accepted → scrutinised → passed) | scalar | stage bar ★ | `x.division_id` |
+| RA bill value per month | table | trend line ★ + 6-month forecast | `p.division` |
 
 ### Cross-module digests (Copilot quick chips)
 
 - **Pending approvals across modules** — runs `proposal.approval_stage`, `execution.eot_pipeline`, `billing.ra_bill_pipeline`, `billing.bill_box_pipeline`; templates outside the user's modules are skipped.
+
+**Forecasting:** monthly series marked *+ 6-month forecast* get an outlook card (Holt-Winters seasonal / damped trend, 80% range, backtested accuracy, comparison vs same months last year) and rule-based suggested measures for officer decision. Execution adds a per-work **delay-risk** early warning (projected completion at current pace).
+
+★ = shown in the module's *Visual analytics* section. Chart forms: ranked horizontal bars (one hue) for rankings, a stage bar (sequential navy ramp, legend with values) for workflow stages, a single-series trend line with crosshair for monthly trends. Every chart has hover tooltips and its table underneath.
 
 ## 4. RBAC matrix
 
@@ -180,6 +191,8 @@ Contractor-register aggregates and scheme allocations are department-wide; every
 | road | road, roads, road network | A row in jkpwd.infrastructure_road. | confirmed |
 | road_category | road category, roads by category, category of road, mdr | infrastructure_road.road_category → road_category (MDR, MR, NH, ODR, SH, VR …). | confirmed |
 | department | department wise, dept wise, department-wise, by department | jkpwd.department (contractor.dept_id, infrastructure *.dept_id). | confirmed |
+| forecast | forecast, forecasting, predict, prediction | A 6-month projection computed in code from the monthly history (Holt-Winters seasonal smoothing with ≥24 months, damped trend with 6–23 months), with an 80% range and a 6-month backtested accuracy. It starts from the last month present in the data. | confirmed |
+| delay_risk | delay risk, at risk, likely to be delayed, will be delayed | A work not yet past its due date whose current pace (progress so far ÷ time elapsed) projects completion after the scheduled date. Projected completion = commence date + elapsed time × 100 ÷ progress%. | TBC |
 | pci | pci, pavement condition, road condition, condition index | infrastructure_road.pci_value (Pavement Condition Index). | TBC |
 | road_length | road length, length of road, km of road, network length | Sum of infrastructure_road.length_of_road. Unit: km. | confirmed |
 

@@ -14,6 +14,10 @@ is verified (AF-11) before it is shown.
 
 RBAC, scoping, routing, AF-11 verification and audit behave identically in both modes.
 
+**AI features:** plain-English Q&A (WAMIS Copilot) · per-module charts · **6-month forecasts**
+(Holt-Winters seasonal, 80% range, backtested accuracy) with **suggested provisional measures** ·
+**delay-risk early warning** per work · every number computed in code, AI narration verified (AF-11).
+
 Built as **engine + domain pack**:
 
 | Layer | Path | What it is |

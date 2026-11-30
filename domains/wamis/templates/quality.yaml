@@ -43,6 +43,9 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 10
+    chart: {type: hbar, label: grade, value: inspections}
+    featured: true
+
 
   - id: quality.recent_inspections
     title: Most recent quality inspections
@@ -63,3 +66,32 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 15
+
+  - id: quality.monthly_inspections
+    title: Quality inspections per month
+    terms: [quality_inspection]
+    keywords: [trend, per month, monthly, month wise, over time]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT to_char(date_trunc('month', q.inspection_date), 'YYYY-MM') AS month,
+             count(*) AS inspections
+      FROM jkpwd.quality_control q
+      JOIN jkpwd.project p ON p.project_id = q.project_id
+      WHERE q.inspection_date IS NOT NULL {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY month DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 24
+    chart: {type: line, x: month, value: inspections}
+    featured: true
+    forecast:
+      value: inspections
+      series: quality inspections
+      advice:
+        decline: "Quality inspections are projected to drop {abs_change_pct}% vs {basis} (to {next_6_total}). Suggested: schedule QC visits for ongoing works before {low_month}, prioritising works with no inspection in the last 90 days."
+        rise: "Inspections are projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: confirm monitor availability and lab-testing capacity for {peak_month}."
+        stable: "Inspection volume is projected to stay broadly steady ({change_pct}% vs {basis})."
+        seasonal: "Fewest inspections expected in {low_month} — plan winter-season visits early."

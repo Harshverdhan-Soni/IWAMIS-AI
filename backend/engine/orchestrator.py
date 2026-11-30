@@ -19,7 +19,8 @@ from engine import demo
 from engine.db import run_select
 from engine.domain import DomainPack, Template
 from engine.entities import EntityIndex
-from engine.formatting import data_block, deterministic_answer
+from engine.formatting import data_block, deterministic_answer, fmt as _fmt
+from engine import forecast as fcast
 from engine.llm import client as llm
 from engine.routing import definition_answer, is_confident, matched_terms, rank
 from engine.sqlbuild import render
@@ -29,8 +30,8 @@ log = logging.getLogger("iwamis.orchestrator")
 
 def scope_label(p: Principal, labels: dict) -> str:
     base = "all divisions" if p.scope_level == "state" else f"your {len(p.scope_ids)} assigned division(s)"
-    if settings.DATA_MODE == "demo":
-        base += " — DEMO sample data"
+    if settings.DATA_MODE == "demo" and settings.SHOW_DATA_NOTICE:
+        base += " — sample data"
     extra = ", ".join(f"{k}: {v}" for k, v in labels.items())
     return f"{base}{' — ' + extra if extra else ''}"
 
@@ -65,6 +66,65 @@ async def _narrate_verified(pack: DomainPack, result: dict, block: str, computed
     return {**result, "answer": narr, "mode": "narrated", "verification": vr.to_dict()}
 
 
+async def compute_forecast(pack: DomainPack, t: Template, p: Principal, params: dict | None = None) -> dict:
+    """History via the (RBAC-checked) template → forecast + advice, all in code."""
+    spec = t.forecast or {}
+    q = {**(params or {}), "limit": spec.get("history", 48)}
+    rows = await run_template(pack, t, p, q)
+    pts = [(r["month"], r.get(spec["value"]) or 0) for r in rows if r.get("month")]
+    fc = fcast.forecast(pts, horizon=spec.get("horizon", 6), integer=spec.get("integer", True))
+    out = fc.to_dict()
+    out.update({"template": t.id, "title": t.title, "module": t.module, "series": spec.get("series", t.title),
+                "good_direction": spec.get("good_direction", "up"),
+                "value_label": t.labels.get(spec["value"], spec["value"].replace("_", " ")),
+                "advice": fcast.advice(fc, spec, _fmt), "scope": scope_label(p, {})})
+    return out
+
+
+def _forecast_block(f: dict) -> str:
+    if not f["ok"]:
+        return f"FORECAST: {f['series']}\n{f['reason']}"
+    m = f["metrics"]
+    lines = [f"FORECAST: {f['series']} (method: {f['method']}; from last month in data {m['last_month_in_data']})",
+             f"- Last 6 months total: {_fmt(m['last_6_total'])}",
+             f"- Next 6 months forecast total: {_fmt(m['next_6_total'])}",
+             f"- Change vs last 6 months: {m['change_pct']:.1f}%" if m["change_pct"] is not None else "",
+             f"- Change vs same months last year: {m['yoy_change_pct']:.1f}%" if m["yoy_change_pct"] is not None else "",
+             f"- Backtested accuracy: {f['accuracy_pct']:.1f}%" if f["accuracy_pct"] is not None else "",
+             f"- Lowest month: {m['low_month']}; highest month: {m['peak_month']}"]
+    lines += [f"- {fcast.month_name(x['month'])}: {_fmt(x['value'])} (80% range {_fmt(x['lo'])}–{_fmt(x['hi'])})" for x in f["points"]]
+    return "\n".join(l for l in lines if l)
+
+
+async def answer_forecast(pack: DomainPack, p: Principal, question: str, cands: list, params: dict, labels: dict) -> dict | None:
+    t = next((c.template for c in cands if c.template.forecast), None)
+    if not t:
+        mods = allowed_modules(pack.roles, pack.enabled_modules, p.role)
+        pool = [x for x in pack.templates.values() if x.forecast and x.module in mods]
+        if not pool:
+            return None
+        return {"question": question, "answer": "I can forecast these series for you — pick one:", "mode": "clarify",
+                "template": None, "rows": [], "shape": None, "verification": None, "entities": {},
+                "suggestions": [{"id": x.id, "title": f"Forecast: {x.forecast.get('series', x.title)}", "module": x.module} for x in pool]}
+    f = await compute_forecast(pack, t, p, params)
+    if not f["ok"]:
+        computed = f"Not enough history to forecast {f['series']}: {f['reason']}"
+    else:
+        m = f["metrics"]
+        hc = m["headline_change_pct"]
+        ch = f" ({'+' if hc > 0 else ''}{hc:.1f}% vs {m['basis']})" if hc is not None else ""
+        acc = f" Backtested accuracy: {f['accuracy_pct']:.1f}%." if f["accuracy_pct"] is not None else ""
+        computed = (f"Forecast of {f['series']} for the 6 months after {fcast.month_name(m['last_month_in_data'])}: "
+                    f"{_fmt(m['next_6_total'])} in total{ch}. Lowest month {m['low_month']}, highest {m['peak_month']}.{acc}"
+                    + ("\n\nSuggested measures (for officer decision):\n" + "\n".join("• " + a for a in f["advice"]) if f["advice"] else ""))
+    result = {"question": question, "template": t.id, "title": f"Forecast — {f['series']}", "module": t.module,
+              "rows": [], "shape": "forecast", "forecast": f, "entities": labels, "scope": f["scope"],
+              "suggestions": [], "labels": {}}
+    if not f["ok"]:
+        return {**result, "answer": computed, "mode": "deterministic", "verification": None}
+    return await _narrate_verified(pack, result, _forecast_block(f), computed, question)
+
+
 def _pick_digest(pack: DomainPack, question: str):
     terms = set(matched_terms(pack, question))
     for name, dg in (pack.domain.get("digests") or {}).items():
@@ -86,7 +146,7 @@ async def run_digest(pack: DomainPack, p: Principal, name: str, dg: dict, questi
         except AccessDenied:
             continue
         parts.append({"template": t.id, "title": t.title, "module": t.module, "rows": rows,
-                      "labels": t.labels, "shape": t.shape})
+                      "labels": t.labels, "shape": t.shape, "chart": t.chart})
         blocks.append(data_block(t, rows, sl))
         lines.append("• " + deterministic_answer(t, rows, sl).replace(f" (Scope: {sl}.)", ""))
     base = {"question": question, "template": f"digest.{name}", "title": dg.get("title", name),
@@ -115,6 +175,11 @@ async def answer(pack: DomainPack, entities: EntityIndex, p: Principal, question
         return await run_digest(pack, p, dname, dg, question, labels, params)
 
     cands = rank(pack, question, mods, module_hint)
+    if "forecast" in matched_terms(pack, question):
+        params, labels = entities.extract(question)
+        fres = await answer_forecast(pack, p, question, cands, params, labels)
+        if fres:
+            return fres
     chosen: Template | None = cands[0].template if is_confident(cands) else None
     if not chosen and cands and settings.LLM_ENABLED:
         tid = await llm.choose_template(question, [(c.template.id, c.template.title) for c in cands[:5]])
@@ -135,7 +200,7 @@ async def answer(pack: DomainPack, entities: EntityIndex, p: Principal, question
     computed = deterministic_answer(chosen, rows, sl)
     block = data_block(chosen, rows, sl, pack.domain.get("narration", {}).get("max_rows_in_prompt", 15))
     result = {**base, "template": chosen.id, "title": chosen.title, "module": chosen.module,
-              "rows": rows, "shape": chosen.shape, "labels": chosen.labels, "entities": labels,
+              "rows": rows, "shape": chosen.shape, "labels": chosen.labels, "chart": chosen.chart, "entities": labels,
               "scope": sl}
 
     if not rows:

@@ -29,6 +29,9 @@ templates:
       expiring_90_days: Expiring in 90 days
       blacklisted_or_barred: Blacklisted / barred
     answer: "The register has {contractors} contractors: {valid_enlistment} with valid enlistment, {expired_enlistment} expired and {expiring_90_days} expiring within 90 days. {blacklisted_or_barred} are blacklisted or barred."
+    chart: {type: segments, parts: [valid_enlistment, expired_enlistment]}
+    featured: true
+
 
   - id: contractor.expiring_list
     title: Contractors whose enlistment expires in the next 90 days
@@ -64,6 +67,9 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 20
+    chart: {type: hbar, label: class, value: contractors}
+    featured: true
+
 
   - id: contractor.by_department
     title: Department-wise contractors
@@ -82,3 +88,5 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 25
+    chart: {type: hbar, label: department, value: contractors}
+    featured: true

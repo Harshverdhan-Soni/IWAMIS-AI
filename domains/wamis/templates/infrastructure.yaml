@@ -46,6 +46,8 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 20
+    chart: {type: hbar, label: road_name, value: pci_value}
+
 
   - id: infrastructure.roads_by_division
     title: Road network by division
@@ -66,6 +68,9 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 25
+    chart: {type: hbar, label: division_name, value: total_length, unit: " km"}
+    featured: true
+
 
   - id: infrastructure.roads_by_category
     title: Roads by category (MDR, NH, SH, ODR …)
@@ -86,3 +91,5 @@ templates:
       LIMIT :limit
     shape: table
     default_limit: 20
+    chart: {type: hbar, label: road_category, value: total_length_km, unit: " km"}
+    featured: true

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api, fmt } from '../api.js'
 import DataTable from './DataTable.jsx'
+import { ChartFor, ForecastChart } from './Charts.jsx'
 
 // Same structure and class names as the WAMIS Copilot rail (layout/HomeLayout.jsp:
 // #wamisAiPanel / .wai-*), now wired to the IWAMIS-AI backend.
@@ -8,7 +9,8 @@ const QUICK = [
   ['Pending approvals', 'What are my pending approvals?'],
   ['Delayed works', 'Which works are delayed?'],
   ['Expiring contractors', 'Contractors whose enlistment is expiring'],
-  ['Poor roads', 'Roads in poor condition'],
+  ['Forecast billing', 'Forecast RA bill value for the next 6 months'],
+  ['Delay risk', 'Which works are at risk of delay?'],
 ]
 
 function Badge({ v }) {
@@ -22,10 +24,15 @@ function BotMsg({ r, ask }) {
   return (
     <div className="wai-msg bot">
       {r.answer}
+      {r.shape === 'table' && r.rows?.length > 0 && r.chart && <div style={{ marginTop: 8 }}><ChartFor chart={r.chart} rows={r.rows} labels={r.labels} compactRows /></div>}
       {r.shape === 'table' && r.rows?.length > 0 && <DataTable rows={r.rows} labels={r.labels} compact />}
+      {r.shape === 'scalar' && r.chart?.type === 'segments' && <div style={{ marginTop: 8 }}><ChartFor chart={r.chart} rows={r.rows} labels={r.labels} compactRows /></div>}
+      {r.shape === 'forecast' && r.forecast?.ok && <div style={{ marginTop: 8 }}><ForecastChart f={r.forecast} height={170} historyMonths={12} /></div>}
       {r.shape === 'digest' && r.parts?.map((p) => (
         <div key={p.template} className="wai-part"><b>{p.title}</b>
-          {Object.entries(p.rows?.[0] || {}).map(([k, v]) => <div className="kv" key={k}><span>{p.labels?.[k] || k}</span><b>{fmt(v)}</b></div>)}
+          {p.chart?.type === 'segments'
+            ? <ChartFor chart={p.chart} rows={p.rows} labels={p.labels} compactRows />
+            : Object.entries(p.rows?.[0] || {}).map(([k, v]) => <div className="kv" key={k}><span>{p.labels?.[k] || k}</span><b>{fmt(v)}</b></div>)}
         </div>
       ))}
       <div><Badge v={r.verification} /></div>
