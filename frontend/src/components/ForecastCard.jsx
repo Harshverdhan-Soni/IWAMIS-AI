@@ -1,6 +1,8 @@
 import React from 'react'
 import { fmt } from '../api.js'
 import { ForecastChart, compact } from './Charts.jsx'
+import Download from './Download.jsx'
+import { downloadCSV, downloadPNG, downloadSVG, forecastRows } from '../export.js'
 
 const monthName = (ym) => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' }) }
 
@@ -20,7 +22,10 @@ export default function ForecastCard({ f, small = false }) {
   const m = f.metrics || {}
   return (
     <div className="card viz-card fc-card">
-      <div className="card-header"><i className="fas fa-chart-line" />Outlook — {f.series}</div>
+      <div className="card-header"><i className="fas fa-chart-line" />Outlook — {f.series}
+        {f.ok && <Download csv={() => downloadCSV(forecastRows(f), { lower_80: '80% range — lower', upper_80: '80% range — upper' }, `forecast ${f.series}`, { template: f.template })}
+          png={() => downloadPNG({ kind: 'forecast', f }, `Forecast — ${f.series}`, `${f.method} · ${f.scope || ''}`, { template: f.template })}
+          svg={() => downloadSVG({ kind: 'forecast', f }, `Forecast — ${f.series}`, `${f.method} · ${f.scope || ''}`, { template: f.template })} />}</div>
       <div className="card-body">
         {!f.ok ? <div className="empty">{f.reason}</div> : <>
           <div className="fc-stats">

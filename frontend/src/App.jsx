@@ -42,7 +42,7 @@ export default function App() {
         </main>
       </div>
       <Copilot open={aiOpen} onClose={() => setAiOpen(false)} module={mod?.id} moduleName={mod?.name}
-               name={domain?.theme?.copilot_name} />
+               name={domain?.theme?.copilot_name} user={user} />
     </>
   )
 }

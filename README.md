@@ -16,7 +16,7 @@ RBAC, scoping, routing, AF-11 verification and audit behave identically in both 
 
 **AI features:** plain-English Q&A (WAMIS Copilot) · per-module charts · **6-month forecasts**
 (Holt-Winters seasonal, 80% range, backtested accuracy) with **suggested provisional measures** ·
-**delay-risk early warning** per work · every number computed in code, AI narration verified (AF-11).
+**delay-risk early warning** per work · **downloads everywhere** (CSV for every table/KPI/forecast, PNG/SVG for every chart, full chat transcript as HTML — every download audit-logged) · every number computed in code, AI narration verified (AF-11).
 
 Built as **engine + domain pack**:
 

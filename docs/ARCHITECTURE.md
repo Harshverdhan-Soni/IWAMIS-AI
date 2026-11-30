@@ -68,3 +68,13 @@ decision". The LLM may narrate the forecast; AF-11 verifies every figure it uses
 **Delay-risk early warning** (`execution.delay_risk_*`): for ongoing works not yet past their due
 date, projected completion = commence + elapsed × 100 ÷ progress%. Works whose projection lands
 after the due date are listed with the projected slip, so action can be taken while it still helps.
+
+## Downloads (`frontend/src/export.js`)
+- **CSV** (UTF-8 with BOM, so Excel opens Hindi/Urdu text and ₹ correctly; raw numbers, readable headers)
+  for every analysis table, KPI group, stage bar, forecast (actual + forecast + 80% range), dashboard
+  outlook and every Copilot answer (tables, digests, forecasts).
+- **PNG (2× resolution) / SVG** for every chart, regenerated as a standalone figure with title, scope
+  and timestamp — ready for reports and presentations.
+- **Chat transcript** (HTML: questions, answers, tables, charts, verification notes; print → PDF).
+- Exports contain only data the user can already see (same RBAC scope). Each download is recorded in
+  the audit log (`POST /api/audit/export`, action type `Export`) — what was downloaded, not the data.

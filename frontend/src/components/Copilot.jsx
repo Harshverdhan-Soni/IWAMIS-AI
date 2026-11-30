@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { api, fmt } from '../api.js'
 import DataTable from './DataTable.jsx'
 import { ChartFor, ForecastChart } from './Charts.jsx'
+import Download from './Download.jsx'
+import { downloadCSV, downloadPNG, downloadSVG, downloadChat, forecastRows, digestRows, kpiRows, stageRows, specFor } from '../export.js'
 
 // Same structure and class names as the WAMIS Copilot rail (layout/HomeLayout.jsp:
 // #wamisAiPanel / .wai-*), now wired to the IWAMIS-AI backend.
@@ -20,7 +22,23 @@ function Badge({ v }) {
   return <span className="wai-badge ok"><i className="fas fa-calculator" /> Computed from the data</span>
 }
 
+function exportsFor(r) {
+  const name = r.title || 'copilot answer', meta = { template: r.template, source: 'copilot' }
+  if (r.shape === 'forecast' && r.forecast?.ok) {
+    const spec = { kind: 'forecast', f: r.forecast }
+    return { csv: () => downloadCSV(forecastRows(r.forecast), null, name, meta), png: () => downloadPNG(spec, name, r.scope || '', meta), svg: () => downloadSVG(spec, name, r.scope || '', meta) }
+  }
+  if (r.shape === 'digest' && r.parts?.length) return { csv: () => downloadCSV(digestRows(r.parts), null, name, meta) }
+  if (!r.rows?.length) return {}
+  const isStages = r.shape === 'scalar' && r.chart?.type === 'segments'
+  const rows = isStages ? stageRows(r.rows[0], r.chart.parts, r.labels) : r.shape === 'scalar' ? kpiRows(r.rows[0], r.labels) : r.rows
+  const spec = specFor(r.chart, r.rows, null, r.labels)
+  return { csv: () => downloadCSV(rows, r.shape === 'table' ? r.labels : null, name, meta),
+           png: spec ? () => downloadPNG(spec, name, r.scope || '', meta) : null, svg: spec ? () => downloadSVG(spec, name, r.scope || '', meta) : null }
+}
+
 function BotMsg({ r, ask }) {
+  const ex = exportsFor(r)
   return (
     <div className="wai-msg bot">
       {r.answer}
@@ -38,11 +56,12 @@ function BotMsg({ r, ask }) {
       <div><Badge v={r.verification} /></div>
       {r.suggestions?.length > 0 && <div className="btns" style={{ marginTop: 8 }}>{r.suggestions.map((s) => <button key={s.id} className="wai-chip" onClick={() => ask(s.title)}>{s.title}</button>)}</div>}
       {r.template && <div className="meta">Analysis: {r.title}{r.scope ? ` · ${r.scope}` : ''}</div>}
+      {(ex.csv || ex.png) && <Download label="Download" {...ex} />}
     </div>
   )
 }
 
-export default function Copilot({ open, onClose, module, moduleName, name = 'WAMIS Copilot' }) {
+export default function Copilot({ open, onClose, module, moduleName, name = 'WAMIS Copilot', user }) {
   const [msgs, setMsgs] = useState([])
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
@@ -52,7 +71,7 @@ export default function Copilot({ open, onClose, module, moduleName, name = 'WAM
 
   const ask = async (text) => {
     const message = (text ?? q).trim(); if (!message || busy) return
-    setQ(''); setBusy(true); setMsgs((m) => [...m, { me: true, text: message }])
+    setQ(''); setBusy(true); setMsgs((m) => [...m, { me: true, text: message, at: new Date().toLocaleString('en-IN') }])
     try { const r = await api('/chat', { method: 'POST', body: { message, module } }); setMsgs((m) => [...m, { r }]) }
     catch (e) { setMsgs((m) => [...m, { r: { answer: e.message } }]) }
     finally { setBusy(false) }
@@ -63,7 +82,8 @@ export default function Copilot({ open, onClose, module, moduleName, name = 'WAM
       <div className="wai-head">
         <div className="wai-orb"><i className="fas fa-wand-magic-sparkles" /></div>
         <div className="wai-head-txt"><b>{name}</b><small>AI assistant · online</small></div>
-        <button className="wai-x" type="button" onClick={onClose} aria-label="Close"><i className="fas fa-xmark" /></button>
+        {msgs.length > 0 && <button className="wai-dl" type="button" title="Download this conversation — questions, answers, tables and charts (HTML; print to PDF)" onClick={() => downloadChat(msgs, user)}><i className="fas fa-file-arrow-down" /> Chat</button>}
+        <button className="wai-x" type="button" onClick={onClose} aria-label="Close" style={msgs.length ? { marginLeft: 6 } : {}}><i className="fas fa-xmark" /></button>
       </div>
       <div className="wai-body" ref={body}>
         <div className="wai-msg bot"><b>Namaskar</b>{'\n'}Ask me about {moduleName ? <b>{moduleName}</b> : 'any of your modules'} — works, proposals, tenders, bills, quality or contractors. Every figure I give is computed from the data, never guessed.</div>

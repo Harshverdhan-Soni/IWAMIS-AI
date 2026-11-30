@@ -73,6 +73,8 @@ def test_api_flow_demo(monkeypatch, tmp_path):
         r = c.post("/api/chat", json={"message": "What are my pending approvals?"}, headers=h).json()
         assert r["shape"] == "digest" and len(r["parts"]) == 7
         assert c.get("/api/audit", headers=h).status_code == 403          # EE cannot view audit
+        assert c.post("/api/audit/export", json={"what": "csv", "name": "x", "template": "execution.kpi_overview"}, headers=h).json()["ok"]
+        assert c.post("/api/audit/export", json={"what": "csv"}).status_code == 401   # must be logged in
 
 
 def test_scalar_subcounts_never_exceed_total():

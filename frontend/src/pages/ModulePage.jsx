@@ -4,6 +4,8 @@ import KpiTiles from '../components/KpiTiles.jsx'
 import DataTable from '../components/DataTable.jsx'
 import { ChartFor } from '../components/Charts.jsx'
 import ForecastCard from '../components/ForecastCard.jsx'
+import Download from '../components/Download.jsx'
+import { downloadCSV, downloadPNG, downloadSVG, kpiRows, stageRows, specFor } from '../export.js'
 
 // Per-module analytics:
 //   1. KPI tiles (headline numbers)
@@ -47,7 +49,8 @@ export default function ModulePage({ module, onAsk }) {
 
       {tileKpis.map((k) => (
         <div key={k.id} className="mt">
-          <div className="sub" style={{ margin: '0 0 8px', fontWeight: 700, color: 'var(--wm-primary)' }}>{k.title}</div>
+          <div className="kpi-head"><span className="t">{k.title}</span>
+            {!k.error && <Download csv={() => downloadCSV(kpiRows(k.values, k.labels), null, k.title, { template: k.id })} />}</div>
           {k.error ? <div className="err">{k.error}</div> : <KpiTiles values={k.values} labels={k.labels} />}
         </div>
       ))}
@@ -62,7 +65,10 @@ export default function ModulePage({ module, onAsk }) {
         <div className="viz-grid">
           {stageKpis.map((k) => (
             <div key={k.id} className="card viz-card">
-              <div className="card-header"><i className="fas fa-diagram-next" />{k.title}</div>
+              <div className="card-header"><i className="fas fa-diagram-next" />{k.title}
+                {!k.error && <Download csv={() => downloadCSV(stageRows(k.values, k.chart.parts, k.labels), null, k.title, { template: k.id })}
+                  png={() => downloadPNG(specFor(k.chart, null, k.values, k.labels), k.title, data?.scope || '', { template: k.id })}
+                  svg={() => downloadSVG(specFor(k.chart, null, k.values, k.labels), k.title, data?.scope || '', { template: k.id })} />}</div>
               <div className="card-body">{k.error ? <div className="err">{k.error}</div> : <ChartFor chart={k.chart} values={k.values} labels={k.labels} />}</div>
             </div>
           ))}
@@ -70,7 +76,10 @@ export default function ModulePage({ module, onAsk }) {
             const r = featured[t.id]
             return (
               <div key={t.id} className="card viz-card">
-                <div className="card-header"><i className={t.chart?.type === 'line' ? 'fas fa-chart-line' : 'fas fa-chart-bar'} />{t.title}</div>
+                <div className="card-header"><i className={t.chart?.type === 'line' ? 'fas fa-chart-line' : 'fas fa-chart-bar'} />{t.title}
+                  {r?.rows && <Download csv={() => downloadCSV(r.rows, r.labels, t.title, { template: t.id })}
+                    png={() => downloadPNG(specFor(t.chart, r.rows), t.title, r.scope || '', { template: t.id })}
+                    svg={() => downloadSVG(specFor(t.chart, r.rows), t.title, r.scope || '', { template: t.id })} />}</div>
                 <div className="card-body">
                   {!r ? <div className="empty">Loading…</div> : r.error ? <div className="err">{r.error}</div>
                     : <ChartFor chart={t.chart} rows={r.rows} labels={r.labels} />}
@@ -92,7 +101,11 @@ export default function ModulePage({ module, onAsk }) {
           {result && <div className="mt">
             {result.loading ? <div className="empty">Running…</div> : result.error ? <div className="err">{result.error}</div> : (
               <>
-                <div className="sub" style={{ margin: '0 0 10px' }}><b style={{ color: 'var(--wm-ink)' }}>{result.title}</b> · {result.scope}</div>
+                <div className="kpi-head"><span className="sub" style={{ margin: 0 }}><b style={{ color: 'var(--wm-ink)' }}>{result.title}</b> · {result.scope}</span>
+                  <Download label="Download"
+                    csv={() => downloadCSV(result.shape === 'scalar' && result.chart?.type === 'segments' ? stageRows(result.rows?.[0], result.chart.parts, result.labels) : result.rows, result.labels, result.title, { template: result.template })}
+                    png={result.chart ? () => downloadPNG(specFor(result.chart, result.rows, null, result.labels), result.title, result.scope, { template: result.template }) : null}
+                    svg={result.chart ? () => downloadSVG(specFor(result.chart, result.rows, null, result.labels), result.title, result.scope, { template: result.template }) : null} /></div>
                 {result.chart && result.chart.type !== 'segments' && <div style={{ marginBottom: 14 }}><ChartFor chart={result.chart} rows={result.rows} labels={result.labels} /></div>}
                 {result.shape === 'scalar' && result.chart?.type === 'segments'
                   ? <ChartFor chart={result.chart} rows={result.rows} labels={result.labels} />

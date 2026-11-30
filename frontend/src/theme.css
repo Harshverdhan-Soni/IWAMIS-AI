@@ -223,3 +223,19 @@ table.wm-table{border-collapse:separate;border-spacing:0;width:100%;font-size:13
 .outlook-row:hover{background:#f7f9fc}
 .outlook-row .nm i{color:var(--wm-gold);margin-right:8px;width:16px;text-align:center}
 .outlook-row .tot{font-weight:800;color:var(--wm-ink);font-variant-numeric:tabular-nums}
+
+/* ---------- Downloads ---------- */
+.dl{position:relative;margin-left:auto;display:inline-flex}
+.dl-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--wm-line);background:#fff;color:var(--wm-primary);border-radius:8px;height:28px;padding:0 9px;font-size:12px;font-weight:600}
+.dl-btn:hover{border-color:var(--wm-gold);color:#8a6a15;background:var(--wm-gold-soft)}
+.dl.light .dl-btn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff}
+.dl.light .dl-btn:hover{background:rgba(200,150,42,.25);color:#fff}
+.dl-menu{position:absolute;right:0;top:32px;background:#fff;border:1px solid var(--wm-line);border-radius:10px;box-shadow:var(--wm-shadow);padding:5px;z-index:30;min-width:150px}
+.dl-menu button{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:7px 9px;border-radius:7px;font-size:12.5px;color:var(--wm-text);text-align:left}
+.dl-menu button:hover{background:var(--wm-primary-soft);color:var(--wm-primary-700)}
+.dl-menu i{width:14px;color:var(--wm-gold)}
+.kpi-head{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.kpi-head .t{font-weight:700;color:var(--wm-primary);font-size:13px}
+.wai-msg .dl{margin:8px 0 0;display:flex;justify-content:flex-end}
+.wai-dl{margin-left:auto;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;height:30px;border-radius:8px;padding:0 10px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.wai-dl:hover{background:var(--wm-gold);color:#0d2c5f;border-color:var(--wm-gold)}

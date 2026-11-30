@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { api, fmt } from '../api.js'
 import { Change } from '../components/ForecastCard.jsx'
 import { compact } from '../components/Charts.jsx'
+import Download from '../components/Download.jsx'
+import { downloadCSV } from '../export.js'
 
 // Home: one card per permitted module with its headline KPIs (click → module page).
 export default function Dashboard({ modules, onOpen }) {
@@ -17,7 +19,10 @@ export default function Dashboard({ modules, onOpen }) {
       <h1 className="page-title">Dashboard</h1>
       <div className="sub">Modules available to your role. Open a module for its analytics, or ask the WAMIS Copilot.</div>
       {fcTemplates.length > 0 && <div className="card" style={{ marginBottom: 14 }}>
-        <div className="card-header"><i className="fas fa-wand-magic-sparkles" />Outlook — next 6 months <span className="sub" style={{ margin: '0 0 0 auto', fontWeight: 500 }}>next 6 months vs same months last year · computed from history · click to open</span></div>
+        <div className="card-header"><i className="fas fa-wand-magic-sparkles" />Outlook — next 6 months <span className="sub" style={{ margin: '0 0 0 auto', fontWeight: 500 }}>next 6 months vs same months last year · computed from history · click to open</span>
+          <Download csv={() => downloadCSV(fcTemplates.filter((t) => outlook[t.id]?.ok).map((t) => { const m = outlook[t.id].metrics; return {
+            series: t.forecast.series, module: t.module.name, last_month_in_data: m.last_month_in_data, next_6_months_total: m.next_6_total,
+            change_pct: m.headline_change_pct, compared_with: m.basis, backtested_accuracy_pct: outlook[t.id].accuracy_pct, method: outlook[t.id].method } }), null, 'outlook next 6 months')} /></div>
         <div className="card-body" style={{ paddingTop: 4, paddingBottom: 4 }}>
           {fcTemplates.map((t) => {
             const f = outlook[t.id]; const m = f?.metrics || {}

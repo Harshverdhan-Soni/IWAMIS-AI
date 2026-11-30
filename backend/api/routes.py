@@ -164,6 +164,23 @@ async def chat(req: ChatReq, p: Principal = Depends(current_user)):
     return res
 
 
+class ExportLog(BaseModel):
+    what: str = Field(max_length=20)            # csv | png | svg | chat
+    name: str = Field(default="", max_length=200)
+    template: Optional[str] = Field(default=None, max_length=80)
+    source: Optional[str] = Field(default=None, max_length=20)
+    count: Optional[int] = None
+
+
+@router.post("/audit/export")
+async def audit_export(req: ExportLog, p: Principal = Depends(current_user)):
+    """Record a client-side download (data the user already sees). Best effort."""
+    t = pack.templates.get(req.template or "")
+    await log_action(p.username, p.role, f"Download {req.what.upper()}: {req.name}"[:300], "Export", "Completed",
+                     t.module if t else (req.source or ""), req.template or "", "n/a", req.name)
+    return {"ok": True}
+
+
 # ── admin ───────────────────────────────────────────────────────────
 @router.get("/audit")
 async def audit(limit: int = 50, offset: int = 0, user: Optional[str] = None,
