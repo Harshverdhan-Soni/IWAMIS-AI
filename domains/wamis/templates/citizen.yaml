@@ -16,7 +16,7 @@ templates:
       SELECT count(*) AS grievances,
              count(*) FILTER (WHERE g.last_readdressed_date IS NOT NULL) AS acted_upon,
              count(*) FILTER (WHERE g.escalated_date IS NOT NULL)        AS escalated,
-             count(*) FILTER (WHERE g.complaint_date > (SELECT max(g2.complaint_date) FROM jkpwd.complaint g2 WHERE g2.complaint_date <= current_date) - 30) AS received_last_30_days
+             count(*) FILTER (WHERE g.complaint_date > (SELECT max(g2.complaint_date) FROM jkpwd.complaint g2 WHERE g2.complaint_date <= current_date) - interval '30 days') AS received_last_30_days
       FROM jkpwd.complaint g
       LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = g.infrastructure_road_id
       WHERE true {{scope}} {{filters}}

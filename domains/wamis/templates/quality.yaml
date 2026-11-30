@@ -16,7 +16,7 @@ templates:
       SELECT count(*) AS inspections,
              count(DISTINCT q.project_id) AS works_inspected,
              count(*) FILTER (WHERE q.is_joint_visit) AS joint_visits,
-             count(*) FILTER (WHERE q.inspection_date > (SELECT max(q2.inspection_date) FROM jkpwd.quality_control_details q2 WHERE q2.inspection_date <= current_date) - 90) AS inspections_last_90_days
+             count(*) FILTER (WHERE q.inspection_date > (SELECT max(q2.inspection_date) FROM jkpwd.quality_control_details q2 WHERE q2.inspection_date <= current_date) - interval '90 days') AS inspections_last_90_days
       FROM jkpwd.quality_control_details q
       JOIN jkpwd.project p ON p.project_id = q.project_id
       WHERE true {{scope}} {{filters}}

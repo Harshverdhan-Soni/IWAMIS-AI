@@ -17,6 +17,7 @@ templates:
       SELECT
         count(*) FILTER (WHERE coalesce(p.progress,0) > 0 AND coalesce(p.progress,0) < 100) AS works_in_progress,
         count(*) FILTER (WHERE coalesce(p.progress,0) >= 100)                              AS works_completed,
+        count(*) FILTER (WHERE p.progress > 100)                                           AS progress_above_100,
         count(*) FILTER (WHERE p.commence_date BETWEEN DATE '2000-01-01' AND current_date AND p.scheduled_days BETWEEN 1 AND 3650
                            AND p.commence_date + make_interval(days => p.scheduled_days) < now()
                            AND coalesce(p.progress,0) < 100)                               AS works_delayed,
@@ -26,10 +27,11 @@ templates:
     shape: scalar
     labels:
       works_in_progress: Works in progress
-      works_completed: Works completed
+      works_completed: Works completed (progress ≥ 100%)
+      progress_above_100: Progress recorded above 100% (check)
       works_delayed: Works past scheduled completion
       avg_progress_ongoing: Avg. progress of ongoing works (%)
-    answer: "Of AA-approved works, {works_in_progress} are in progress, {works_completed} are completed and {works_delayed} are past their scheduled completion date; ongoing works average {avg_progress_ongoing}% progress."
+    answer: "Of AA-approved works, {works_in_progress} are in progress, {works_completed} are completed and {works_delayed} are past their scheduled completion date; ongoing works average {avg_progress_ongoing}% progress. {progress_above_100} works have progress recorded above 100%."
 
   - id: execution.delayed_works_list
     title: Works delayed beyond scheduled completion

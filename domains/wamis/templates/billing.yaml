@@ -18,7 +18,7 @@ templates:
       SELECT count(*) AS ra_bills,
              count(DISTINCT b.project_id) AS works_billed,
              round((coalesce(sum(b.bill_value),0) / 100000.0)::numeric,2) AS total_bill_value,
-             count(*) FILTER (WHERE b.dated > (SELECT max(b2.dated) FROM jkpwd.account_running_account_bill b2 WHERE b2.dated <= current_date) - 30) AS bills_last_30_days
+             count(*) FILTER (WHERE b.dated > (SELECT max(b2.dated) FROM jkpwd.account_running_account_bill b2 WHERE b2.dated <= current_date) - interval '30 days') AS bills_last_30_days
       FROM jkpwd.account_running_account_bill b
       JOIN jkpwd.project p ON p.project_id = b.project_id
       WHERE true {{scope}} {{filters}}
@@ -388,7 +388,7 @@ templates:
       JOIN jkpwd.project p ON p.project_id::text = t.project_id::text          -- key types differ in the source (compare as text)
       LEFT JOIN jkpwd.acc_head_mst h ON h.head_id::text = t.head_id::text
       LEFT JOIN jkpwd.acc_financial_year_mst fy ON fy.financial_year_id::text = t.fin_year_id::text
-      WHERE coalesce(t.is_valid, true) {{scope}} {{filters}}
+      WHERE coalesce(t.is_valid::text, 'true') NOT IN ('false', 'f', '0', 'N', 'n') {{scope}} {{filters}}
       GROUP BY h.head_name
       ORDER BY amount DESC
       LIMIT :limit

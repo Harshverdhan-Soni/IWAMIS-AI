@@ -33,6 +33,7 @@ def test_answer_texts_hold_no_hard_coded_figures():
     for t in pack.templates.values():
         text = re.sub(r"\{[a-z_0-9]+\}", "", t.answer or "")
         text = re.sub(r"\b(last|next|within|in|beyond)\s+\d+(–\d+)?\s+(days|months)\b", "", text)   # period names, not figures
+        text = re.sub(r"above (₹1,000 crore|100%)", "", text)      # data-quality thresholds (definitions), not figures
         assert not re.search(r"\d{2,}", text), (t.id, t.answer)
 
 

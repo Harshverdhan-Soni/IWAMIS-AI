@@ -292,6 +292,11 @@ terms:
     definition: Completed works (progress 100%) grouped by project.maintenance_end_date — within the period, ended, or not recorded.
     status: TBC        # confirm maintenance_end_date marks the end of the DLP / maintenance contract
 
+  data_quality_checks:
+    synonyms: [check unit, data quality, suspect amounts, entered in rupees]
+    definition: Figures are shown exactly as recorded — the database is never altered. Where records look wrong they are counted next to the total instead of being hidden — e.g. amounts above ₹1,000 crore for a single work or tender (stored in lakh, probably typed in rupees), progress above 100%, validity dates outside 2000–2100.
+    status: confirmed
+
 # Integer status codes seen in the schema — meanings MUST be confirmed from
 # the WAMIS application code or with PWD users before templates rely on them.
 codes:

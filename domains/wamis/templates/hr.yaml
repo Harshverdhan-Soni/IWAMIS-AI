@@ -12,8 +12,8 @@ templates:
     sql: |
       SELECT count(*) FILTER (WHERE e.left_date IS NULL)                                      AS employees_in_service,
              count(*) FILTER (WHERE e.left_date IS NULL AND dg.gazetted)                       AS gazetted_officers,
-             count(*) FILTER (WHERE e.left_date IS NULL AND e.joining_date_pwd > (SELECT max(e2.joining_date_pwd) FROM hrms.employee e2 WHERE e2.joining_date_pwd <= current_date) - 365) AS joined_last_12_months,
-             count(*) FILTER (WHERE e.left_date > (SELECT max(e3.left_date) FROM hrms.employee e3 WHERE e3.left_date <= current_date) - 365) AS left_last_12_months
+             count(*) FILTER (WHERE e.left_date IS NULL AND e.joining_date_pwd > (SELECT max(e2.joining_date_pwd) FROM hrms.employee e2 WHERE e2.joining_date_pwd <= current_date) - interval '365 days') AS joined_last_12_months,
+             count(*) FILTER (WHERE e.left_date > (SELECT max(e3.left_date) FROM hrms.employee e3 WHERE e3.left_date <= current_date) - interval '365 days') AS left_last_12_months
       FROM hrms.employee e
       LEFT JOIN hrms.designation dg ON dg.desig_id = e.designation
       WHERE e.deleted_by IS NULL {{scope}} {{filters}}

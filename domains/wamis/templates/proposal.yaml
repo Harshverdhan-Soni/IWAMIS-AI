@@ -19,7 +19,8 @@ templates:
              count(*) FILTER (WHERE p.ts_approval_date IS NOT NULL)            AS ts_approved,
              count(*) FILTER (WHERE p.aa_approval_date IS NOT NULL
                                 AND p.ts_approval_date IS NULL)                AS aa_awaiting_ts,
-             round(coalesce(sum(p.approve_amount) FILTER (WHERE p.aa_approval_date IS NOT NULL),0)::numeric,2) AS aa_sanctioned_amount
+             round(coalesce(sum(p.approve_amount) FILTER (WHERE p.aa_approval_date IS NOT NULL),0)::numeric,2) AS aa_sanctioned_amount,
+             count(*) FILTER (WHERE p.aa_approval_date IS NOT NULL AND p.approve_amount > 100000) AS aa_amounts_to_check
       FROM jkpwd.project p
       WHERE true {{scope}} {{filters}}
     shape: scalar
@@ -28,8 +29,9 @@ templates:
       aa_approved: AA approved
       ts_approved: TS approved
       aa_awaiting_ts: AA approved, awaiting TS
-      aa_sanctioned_amount: Sanctioned amount at AA (₹ lakh)
-    answer: "There are {proposals} proposals: {aa_approved} have Administrative Approval and {ts_approved} have Technical Sanction; {aa_awaiting_ts} are AA-approved but awaiting TS. Total amount sanctioned at AA is ₹ {aa_sanctioned_amount} lakh."
+      aa_sanctioned_amount: Sanctioned amount at AA (₹ lakh, as recorded)
+      aa_amounts_to_check: AA amounts above ₹1,000 crore (check unit)
+    answer: "There are {proposals} proposals: {aa_approved} have Administrative Approval and {ts_approved} have Technical Sanction; {aa_awaiting_ts} are AA-approved but awaiting TS. Total amount sanctioned at AA is ₹ {aa_sanctioned_amount} lakh as recorded; {aa_amounts_to_check} works have an AA amount above ₹1,000 crore, which may have been entered in rupees."
 
   - id: proposal.awaiting_ts_list
     title: AA-approved works awaiting Technical Sanction

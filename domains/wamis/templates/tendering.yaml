@@ -15,7 +15,8 @@ templates:
              count(*) FILTER (WHERE t.alloted_cost IS NOT NULL AND t.alloted_cost > 0) AS tenders_awarded,
              count(*) FILTER (WHERE t.termination_order_date IS NOT NULL)              AS tenders_terminated,
              round(coalesce(sum(t.estimated_cost),0)::numeric,2) AS total_estimated_cost,
-             round(coalesce(sum(t.alloted_cost),0)::numeric,2)   AS total_allotted_cost
+             round(coalesce(sum(t.alloted_cost),0)::numeric,2)   AS total_allotted_cost,
+             count(*) FILTER (WHERE t.estimated_cost > 100000 OR t.alloted_cost > 100000) AS amounts_to_check
       FROM jkpwd.tender t
       WHERE true {{scope}} {{filters}}
     shape: scalar
@@ -23,9 +24,10 @@ templates:
       tenders: Tenders
       tenders_awarded: Awarded
       tenders_terminated: Terminated
-      total_estimated_cost: Total estimated cost (₹ lakh)
-      total_allotted_cost: Total allotted cost (₹ lakh)
-    answer: "There are {tenders} tenders: {tenders_awarded} awarded and {tenders_terminated} terminated. Total estimated cost is ₹ {total_estimated_cost} lakh against an allotted cost of ₹ {total_allotted_cost} lakh."
+      total_estimated_cost: Total estimated cost (₹ lakh, as recorded)
+      total_allotted_cost: Total allotted cost (₹ lakh, as recorded)
+      amounts_to_check: Tender amounts above ₹1,000 crore (check unit)
+    answer: "There are {tenders} tenders: {tenders_awarded} awarded and {tenders_terminated} terminated. Total estimated cost is ₹ {total_estimated_cost} lakh against an allotted cost of ₹ {total_allotted_cost} lakh. {amounts_to_check} tenders have an amount above ₹1,000 crore, which may have been entered in rupees."
 
   - id: tendering.upcoming_bid_openings
     title: Tenders with bid opening in the next 30 days
