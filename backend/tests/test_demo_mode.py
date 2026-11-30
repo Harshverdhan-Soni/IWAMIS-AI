@@ -71,7 +71,7 @@ def test_api_flow_demo(monkeypatch, tmp_path):
         r = c.post("/api/chat", json={"message": "Which works are delayed?"}, headers=h).json()
         assert r["template"] == "execution.delayed_works_list" and r["rows"]
         r = c.post("/api/chat", json={"message": "What are my pending approvals?"}, headers=h).json()
-        assert r["shape"] == "digest" and len(r["parts"]) == 4
+        assert r["shape"] == "digest" and len(r["parts"]) == 7
         assert c.get("/api/audit", headers=h).status_code == 403          # EE cannot view audit
 
 
@@ -81,8 +81,9 @@ def test_scalar_subcounts_never_exceed_total():
             continue
         row = demo.rows_for(t, STATE, {})[0]
         keys = list(row)
-        counts = [k for k in keys if not any(x in k for x in ("avg", "amount", "cost", "value", "length", "days"))]
-        if counts and t.id not in ("proposal.approval_stage", "execution.eot_pipeline", "billing.ra_bill_pipeline", "billing.bill_box_pipeline"):
+        counts = [k for k in keys if not any(x in k for x in ("avg", "amount", "cost", "value", "length", "days", "expenditure", "marks", "hours"))]
+        is_stages = bool(t.chart and t.chart.get("type") == "segments" and set(t.chart["parts"]) == set(t.labels))
+        if counts and not is_stages:
             assert all(row[k] <= row[counts[0]] for k in counts), (t.id, row)
 
 

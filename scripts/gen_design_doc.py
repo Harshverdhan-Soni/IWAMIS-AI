@@ -67,12 +67,18 @@ PPT = {"contractor": "Contractor dashboard: registered contractors, status, vali
        "tendering": "View/add tenders, BOQ, contractor mapping, award, terminate/foreclose",
        "execution": "Physical work progress; apply/verify/approve EOT; work accomplishment",
        "quality": "2-tier quality check, quality grading, inspection reports",
-       "billing": "Initiate RA/final bill → verification → approval → processing → passed; bill box"}
+       "billing": "Initiate RA/final bill → verification → approval → processing → passed; bill box",
+       "hr": "Employee repository, APR online, transfers & promotions (IWAMIS shows aggregates only — no personal data; state-level roles)",
+       "maintenance": "Maintenance with condition-based prioritisation; JE → AEE → EE evaluation and marks",
+       "safety": "Audit facility qualitatively estimates safety parameters; issues, ATR; road accidents",
+       "snow": "Snow clearance planning and tracking on roads",
+       "citizen": "Grievances, road-cut permission, building valuation — tracked by citizens"}
 for m in en:
     L.append(f"### {m['code']} {m['name']}\n\n_PPT features:_ {PPT.get(m['id'],'')}\n\n| Analysis | Type | Chart | Row scope |\n|---|---|---|---|")
     CH = {"hbar": "ranked bars", "line": "trend line", "segments": "stage bar"}
     for x in tpl.get(m["id"], []):
-        sc = "department-wide" if x["scope"]["level"] == "public" else f"`{x['scope']['column']}`"
+        lvl = x["scope"]["level"]
+        sc = "department-wide" if lvl == "public" else "state-level roles only" if lvl == "state" else f"`{x['scope']['column']}`"
         ch = CH.get((x.get("chart") or {}).get("type"), "—") + (" ★" if x.get("featured") else "") + (" + 6-month forecast" if x.get("forecast") else "")
         L.append(f"| {x['title']} | {'**KPI tiles**' if x.get('kpi') else x['shape']} | {ch} | {sc} |")
     L.append("")
@@ -90,7 +96,7 @@ L.append("| Role | Scope | " + " | ".join(mids) + " |"); L.append("|---|---|" + 
 for r, v in roles.items():
     acc = mids if v["modules"] == "*" else v["modules"]
     L.append(f"| {v['label']} | {v['scope_level']} | " + " | ".join("✓" if x in acc else "" for x in mids) + " |")
-L.append("\nContractor-register aggregates and scheme allocations are department-wide; everything else is filtered to the user's divisions.\n")
+L.append("\nContractor-register aggregates and scheme allocations are department-wide; HR is visible to state-level roles only (aggregates, no personal data); everything else is filtered to the user's divisions.\n")
 L.append("## 5. Semantic layer (glossary)\n\n| Term | Officers may say | Definition | Status |\n|---|---|---|---|")
 for k, v in gl["terms"].items():
     unit = f" Unit: {v['unit']}." if v.get("unit") else ""

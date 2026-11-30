@@ -1,0 +1,103 @@
+# 11 Snow Clearance — planning and tracking
+module: snow
+templates:
+  - id: snow.kpi_overview
+    title: Snow clearance overview
+    kpi: true
+    terms: [snow_clearance]
+    keywords: [snow summary, how much snow cleared, clearance summary]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT (SELECT count(*) FROM jkpwd.snow_clearance_planning sp
+                LEFT JOIN jkpwd.infrastructure_road r2 ON r2.infrastructure_road_id = sp.road_id
+                WHERE true {{scope:r2.division_id}} {{filters:division=r2.division_id = :division}}) AS clearance_plans,
+             count(*) AS clearance_reports,
+             round(coalesce(sum(c.length_of_clearance),0)::numeric, 2) AS length_cleared_km,
+             round(avg(extract(epoch FROM (c.clearance_date - c.report_date)) / 3600)
+                     FILTER (WHERE c.clearance_date >= c.report_date)::numeric, 1) AS avg_response_hours
+      FROM jkpwd.snow_clearance_tracking c
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = c.road_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      clearance_plans: Clearance plans assigned
+      clearance_reports: Clearance reports
+      length_cleared_km: Length cleared (unit TBC)
+      avg_response_hours: Avg. response time (hours, report → clearance)
+    answer: "{clearance_plans} clearance plans were assigned and {clearance_reports} clearances reported, covering a length of {length_cleared_km}; average response time from report to clearance was {avg_response_hours} hours."
+
+  - id: snow.plan_status
+    title: Clearance plans — cleared vs pending
+    kpi: true
+    terms: [snow_clearance, approval_pipeline]
+    keywords: [pending clearance, plans pending, not cleared, snow pending]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM jkpwd.snow_clearance_tracking c WHERE c.plan_id = sp.plan_id)) AS plans_pending,
+             count(*) FILTER (WHERE EXISTS (SELECT 1 FROM jkpwd.snow_clearance_tracking c WHERE c.plan_id = sp.plan_id))     AS plans_cleared
+      FROM jkpwd.snow_clearance_planning sp
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = sp.road_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      plans_pending: Plans with no clearance reported
+      plans_cleared: Plans with clearance reported
+    answer: "{plans_pending} clearance plans have no clearance reported yet; {plans_cleared} have clearances reported."
+    chart: {type: segments, parts: [plans_pending, plans_cleared]}
+
+  - id: snow.by_road
+    title: Length cleared by road
+    terms: [snow_clearance, road]
+    keywords: [by road, road wise, which roads, most snow]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT r.road_name, count(*) AS clearances,
+             round(coalesce(sum(c.length_of_clearance),0)::numeric, 2) AS length_cleared_km
+      FROM jkpwd.snow_clearance_tracking c
+      JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = c.road_id
+      WHERE true {{scope}} {{filters}}
+      GROUP BY r.infrastructure_road_id, r.road_name
+      ORDER BY length_cleared_km DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 15
+    chart: {type: hbar, label: road_name, value: length_cleared_km}
+    featured: true
+
+  - id: snow.monthly_clearance
+    title: Snow-clearance length per month
+    terms: [snow_clearance]
+    keywords: [trend, per month, monthly, month wise, over time, winter]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT to_char(date_trunc('month', c.clearance_date), 'YYYY-MM') AS month,
+             count(*) AS clearances,
+             round(coalesce(sum(c.length_of_clearance),0)::numeric, 2) AS length_cleared_km
+      FROM jkpwd.snow_clearance_tracking c
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = c.road_id
+      WHERE c.clearance_date IS NOT NULL {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY month DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 24
+    chart: {type: line, x: month, value: length_cleared_km}
+    featured: true
+    forecast:
+      value: length_cleared_km
+      integer: false
+      series: snow-clearance length
+      good_direction: neutral
+      advice:
+        rise: "Snow-clearance workload is projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: pre-position snow cutters, dozers and crews on high-altitude roads and confirm agency contracts before {peak_month}."
+        decline: "Snow-clearance workload is projected to fall {abs_change_pct}% vs {basis} (to {next_6_total}); use the lean months to service machinery."
+        stable: "Snow-clearance workload is projected to stay broadly steady ({change_pct}% vs {basis})."
+        seasonal: "Peak clearance month expected: {peak_month} — plan machinery and manpower for it."

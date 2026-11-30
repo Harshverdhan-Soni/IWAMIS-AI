@@ -82,7 +82,14 @@ def test_pending_approvals_digest_respects_rbac(monkeypatch):
     assert {x["module"] for x in res["parts"]} == {"billing"}      # proposal/execution skipped
     ee = Principal("e", "ee", "divisions", (12,))
     res = _run(orchestrator.answer(pack, EntityIndex(), ee, "What are my pending approvals?"))
-    assert {x["module"] for x in res["parts"]} == {"proposal", "execution", "billing"}
+    assert {x["module"] for x in res["parts"]} == {"proposal", "execution", "billing", "maintenance", "citizen"}
     # module-specific wording goes to the specific template, not the digest
     res = _run(orchestrator.answer(pack, EntityIndex(), ee, "EOT pending verification"))
     assert res["template"] == "execution.eot_pipeline"
+
+
+
+def test_hr_denied_to_division_roles():
+    from engine.auth.rbac import allowed_modules
+    assert "hr" not in allowed_modules(pack.roles, pack.enabled_modules, "ee")
+    assert "hr" in allowed_modules(pack.roles, pack.enabled_modules, "dcw")

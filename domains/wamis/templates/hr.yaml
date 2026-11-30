@@ -1,0 +1,119 @@
+# 01 Human Resource Management — AGGREGATES ONLY. Personal columns of hrms.*
+# are denied in schema_map.pii_denylist. State-level roles only (scope: state).
+module: hr
+templates:
+  - id: hr.kpi_strength
+    title: Workforce strength
+    kpi: true
+    terms: [employee]
+    keywords: [how many employees, staff strength, workforce, headcount]
+    scope: {level: state}
+    filters: {}
+    sql: |
+      SELECT count(*) FILTER (WHERE e.left_date IS NULL)                                      AS employees_in_service,
+             count(*) FILTER (WHERE e.left_date IS NULL AND dg.gazetted)                       AS gazetted_officers,
+             count(*) FILTER (WHERE e.left_date IS NULL AND e.joining_date_pwd >= current_date - 365) AS joined_last_12_months,
+             count(*) FILTER (WHERE e.left_date >= current_date - 365)                         AS left_last_12_months
+      FROM hrms.employee e
+      LEFT JOIN hrms.designation dg ON dg.desig_id = e.designation
+      WHERE e.deleted_by IS NULL {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      employees_in_service: Employees in service
+      gazetted_officers: Gazetted officers
+      joined_last_12_months: Joined (last 12 months)
+      left_last_12_months: Left (last 12 months)
+    answer: "{employees_in_service} employees are in service, including {gazetted_officers} gazetted officers; {joined_last_12_months} joined and {left_last_12_months} left in the last 12 months."
+
+  - id: hr.vacancy_by_office
+    title: Engineering posts — sanctioned vs posted, by office
+    terms: [sanctioned_post, employee]
+    keywords: [vacancy, vacancies, vacant posts, sanctioned, shortage, understaffed]
+    scope: {level: state}
+    filters: {}
+    sql: |
+      SELECT ps.posting_name AS office,
+             max(coalesce(ps.sanctioned_ce,0) + coalesce(ps.sanctioned_se,0) + coalesce(ps.sanctioned_ee,0)
+                 + coalesce(ps.sanctioned_aee,0) + coalesce(ps.sanctioned_ae,0) + coalesce(ps.sanctioned_je,0)) AS sanctioned_posts,
+             count(e.designation) FILTER (WHERE e.left_date IS NULL AND dg.engineering = 1) AS engineers_posted,
+             max(coalesce(ps.sanctioned_ce,0) + coalesce(ps.sanctioned_se,0) + coalesce(ps.sanctioned_ee,0)
+                 + coalesce(ps.sanctioned_aee,0) + coalesce(ps.sanctioned_ae,0) + coalesce(ps.sanctioned_je,0))
+               - count(e.designation) FILTER (WHERE e.left_date IS NULL AND dg.engineering = 1) AS vacant_posts
+      FROM hrms.posting ps
+      LEFT JOIN hrms.employee e ON e.posting_id = ps.posting_id AND e.deleted_by IS NULL
+      LEFT JOIN hrms.designation dg ON dg.desig_id = e.designation
+      WHERE true {{scope}} {{filters}}
+      GROUP BY ps.posting_id, ps.posting_name
+      ORDER BY vacant_posts DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 20
+    chart: {type: hbar, label: office, value: vacant_posts}
+    featured: true
+
+  - id: hr.by_designation
+    title: Employees in service by designation
+    terms: [employee]
+    keywords: [by designation, designation wise, cadre, cadre wise]
+    scope: {level: state}
+    filters: {}
+    sql: |
+      SELECT coalesce(dg.desig_name,'(unspecified)') AS designation, count(*) AS employees
+      FROM hrms.employee e
+      LEFT JOIN hrms.designation dg ON dg.desig_id = e.designation
+      WHERE e.left_date IS NULL AND e.deleted_by IS NULL {{scope}} {{filters}}
+      GROUP BY dg.desig_name
+      ORDER BY employees DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 15
+    chart: {type: hbar, label: designation, value: employees}
+    featured: true
+
+  - id: hr.apr_status
+    title: APR progress (latest report year)
+    kpi: true
+    terms: [apr]
+    keywords: [apr status, apr pending, performance report status]
+    scope: {level: state}
+    filters: {}
+    sql: |
+      SELECT count(*) FILTER (WHERE a.apr_part_1_date IS NULL)                                AS apr_not_started,
+             count(*) FILTER (WHERE a.apr_part_1_date IS NOT NULL AND a.apr_accept_date IS NULL) AS apr_in_review,
+             count(*) FILTER (WHERE a.apr_accept_date IS NOT NULL)                            AS apr_accepted
+      FROM hrms.annual_performance_report a
+      WHERE a.report_year = (SELECT max(x.report_year) FROM hrms.annual_performance_report x) {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      apr_not_started: Not started
+      apr_in_review: Initiated, in review
+      apr_accepted: Accepted
+    answer: "For the latest report year, {apr_not_started} APRs are not started, {apr_in_review} are in review and {apr_accepted} are accepted."
+    chart: {type: segments, parts: [apr_not_started, apr_in_review, apr_accepted]}
+
+  - id: hr.monthly_transfers
+    title: Transfer orders per month
+    terms: [transfer]
+    keywords: [trend, per month, monthly, month wise, over time]
+    scope: {level: state}
+    filters: {}
+    sql: |
+      SELECT to_char(date_trunc('month', h.transfer_order_date), 'YYYY-MM') AS month, count(*) AS transfers
+      FROM hrms.employee_posting_history h
+      WHERE h.transfer_order_date IS NOT NULL {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY month DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 24
+    chart: {type: line, x: month, value: transfers}
+    featured: true
+    forecast:
+      value: transfers
+      series: transfer orders
+      good_direction: neutral
+      advice:
+        rise: "Transfer orders are projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: check that relieving/joining in key divisions is staggered so ongoing works are not left without an engineer-in-charge."
+        decline: "Transfer orders are projected to fall {abs_change_pct}% vs {basis} (to {next_6_total})."
+        stable: "Transfer activity is projected to stay broadly steady ({change_pct}% vs {basis})."
+        seasonal: "Most transfer orders expected around {peak_month}."

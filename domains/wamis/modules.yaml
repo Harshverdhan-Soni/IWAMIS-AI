@@ -10,9 +10,9 @@ modules:
     name: Human Resource Management
     menu_label: "Human Resource"      # label used in the WAMIS sidebar (layout/Menu.jsp)
     icon: "fas fa-users"
-    phase: later
-    enabled: false
-    note: Org/role tables may be read for RBAC scoping only; no HR analytics in Phase 1.
+    phase: 1
+    enabled: true
+    summary: Workforce strength — sanctioned vs posted, designation mix, transfers, promotions, APR progress. Aggregates only (no personal data).
 
   - id: contractor
     code: "02"
@@ -80,31 +80,35 @@ modules:
   - id: maintenance
     code: "09"
     name: Maintenance
+    summary: Maintenance contracts and inspections, JE → AEE → EE evaluation, maintenance cost.
     menu_label: "Maintenance"      # label used in the WAMIS sidebar (layout/Menu.jsp)
     icon: "fas fa-wrench"
-    phase: 1b
-    enabled: false
+    phase: 1
+    enabled: true
 
   - id: safety
     code: "10"
     name: Safety Audit (Road, Bridge, Buildings)
+    summary: Road safety audits, issues and action-taken reports (ATR), road accidents and fatalities.
     menu_label: "Safety and Audit"      # label used in the WAMIS sidebar (layout/Menu.jsp)
     icon: "fas fa-sign"
-    phase: 1b
-    enabled: false
+    phase: 1
+    enabled: true
 
   - id: snow
     code: "11"
     name: Snow Clearance
+    summary: Snow-clearance planning and tracking — roads assigned, length cleared, response time.
     menu_label: "Snow Clearance"      # label used in the WAMIS sidebar (layout/Menu.jsp)
     icon: "fas fa-snowplow"
-    phase: 1b
-    enabled: false
+    phase: 1
+    enabled: true
 
   - id: citizen
     code: "12"
     name: Citizen's Charter
+    summary: Citizen grievances, road-cutting permissions and building-valuation requests — status and timeliness.
     menu_label: "Citizen's Charter"      # label used in the WAMIS sidebar (layout/Menu.jsp)
     icon: "fas fa-hands-helping"
-    phase: later
-    enabled: false
+    phase: 1
+    enabled: true

@@ -44,6 +44,36 @@ allowed_tables:
   - jkpwd.account_running_account_bill
   - jkpwd.account_contractor_bill
   - jkpwd.acc_bill_box_txn
+  # 01 HR (aggregates only — personal columns denied below)
+  - hrms.employee
+  - hrms.designation
+  - hrms.posting
+  - hrms.posting_type
+  - hrms.emp_type
+  - hrms.employee_posting_history
+  - hrms.emp_promotion
+  - hrms.annual_performance_report
+  - hrms.employee_training
+  # 09 maintenance
+  - jkpwd.maintenance
+  - jkpwd.maintenance_history
+  - jkpwd.maintenance_performance_evaluation
+  # 10 safety audit
+  - jkpwd.road_safety_audit
+  - jkpwd.road_safety_audit_atr
+  - jkpwd.road_safety_audit_issues
+  - jkpwd.road_safety_audit_planning
+  - jkpwd.rsa_grade
+  - jkpwd.road_accident
+  # 11 snow clearance
+  - jkpwd.snow_clearance_planning
+  - jkpwd.snow_clearance_tracking
+  # 12 citizen's charter
+  - jkpwd.complaint
+  - jkpwd.type_of_complaint
+  - jkpwd.road_cutting
+  - jkpwd.road_cutting_utility_category
+  - jkpwd.building_valuation_application
 
 # Never selectable, in any template, for anyone. Personal / secret data.
 pii_denylist:
@@ -53,6 +83,22 @@ pii_denylist:
                      permanent_office_address, present_office_address, address_proof_file,
                      user_id, heir_name]
   jkpwd.acc_bill_box_txn: [account_no, ifsc_code, pan_no, gstin, account_name]
+  hrms.employee: [aadhar_no, pan_no, bank_ifsc_code, bank_act_no, bank_account_dtl, birth_date, contact_no,
+                  emergency_contact_no, email_id, first_name, middle_name, last_name, father_name, mother_name,
+                  spouse_name, marital_status, religion, community, category, blood_group, identification_mark,
+                  signature, profile_photo, employee_health, nominee1, nominee2, place_of_stay, cpis_no, gpf_no,
+                  nps_no, bacic_pay, service_book, emp_id, gender]
+  hrms.employee_posting_history: [emp_id, reason_transfer_request, supporting_file, joining_file]
+  hrms.emp_promotion: [emp_id, basic]
+  hrms.annual_performance_report: [emp_id, desc_of_duty, desc_constraint, desc_achievement, remarks_reviewing2,
+                                   remarks_accepting, uploaded_signature, initiating_officer, initiating_officer_1,
+                                   reviewing_officer_1, reviewing_officer_2, accepting_officer]
+  hrms.employee_training: [emp_id, file]
+  jkpwd.complaint: [name, mobile_number, email_id, address, token, complaint_details]
+  jkpwd.road_cutting: [applicant_name, mobile_number, address, email_id, applicant_designation]
+  jkpwd.building_valuation_application: [applicant_name, applicant_address, mobile_no, email_id, affidavit,
+                                         share_holder_name, shares_details, legal_certificate, payment_receipt]
+  jkpwd.road_accident: [fir_number]
 
 # Named entities recognised in questions (loaded from the data DB at startup).
 # A matched entity becomes a template filter param of the same name.

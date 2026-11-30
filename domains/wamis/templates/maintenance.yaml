@@ -1,0 +1,129 @@
+# 09 Maintenance — routine maintenance records, JE → AEE → EE evaluation
+module: maintenance
+templates:
+  - id: maintenance.kpi_overview
+    title: Maintenance overview
+    kpi: true
+    terms: [maintenance]
+    keywords: [maintenance summary, how many maintenance, maintenance records]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT count(*) AS maintenance_records,
+             count(*) FILTER (WHERE h.infrastructure_road_id IS NOT NULL)     AS roads_maintained,
+             count(*) FILTER (WHERE h.infrastructure_bridge_id IS NOT NULL)   AS bridges_maintained,
+             count(*) FILTER (WHERE h.infrastructure_building_id IS NOT NULL) AS buildings_maintained,
+             round(coalesce(sum(h.maintenance_expenditure),0)::numeric,2)     AS maintenance_expenditure
+      FROM jkpwd.maintenance_history h
+      JOIN jkpwd.project p ON p.project_id = h.project_id
+      WHERE coalesce(h.is_deleted, false) = false {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      maintenance_records: Maintenance records
+      roads_maintained: Roads
+      bridges_maintained: Bridges
+      buildings_maintained: Buildings
+      maintenance_expenditure: Maintenance expenditure (unit TBC)
+    answer: "{maintenance_records} maintenance records cover {roads_maintained} roads, {bridges_maintained} bridges and {buildings_maintained} buildings, with expenditure of {maintenance_expenditure}."
+
+  - id: maintenance.evaluation_pipeline
+    title: Maintenance evaluation stage (JE inspection → AEE verification → EE approval)
+    kpi: true
+    terms: [maintenance, approval_pipeline]
+    keywords: [evaluation status, pending inspection, pending verification, maintenance pending]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT count(*) FILTER (WHERE h.je_inspected_date IS NULL)                                   AS awaiting_je_inspection,
+             count(*) FILTER (WHERE h.je_inspected_date IS NOT NULL AND h.aa_verified_date IS NULL) AS awaiting_aee_verification,
+             count(*) FILTER (WHERE h.aa_verified_date IS NOT NULL AND h.ee_approved_date IS NULL)  AS awaiting_ee_approval,
+             count(*) FILTER (WHERE h.ee_approved_date IS NOT NULL)                                AS ee_approved
+      FROM jkpwd.maintenance_history h
+      JOIN jkpwd.project p ON p.project_id = h.project_id
+      WHERE coalesce(h.is_deleted, false) = false {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      awaiting_je_inspection: Awaiting JE inspection
+      awaiting_aee_verification: Inspected, awaiting AEE verification
+      awaiting_ee_approval: Verified, awaiting EE approval
+      ee_approved: EE approved
+    answer: "{awaiting_je_inspection} maintenance records await JE inspection, {awaiting_aee_verification} await AEE verification, {awaiting_ee_approval} await EE approval and {ee_approved} are approved."
+    chart: {type: segments, parts: [awaiting_je_inspection, awaiting_aee_verification, awaiting_ee_approval, ee_approved]}
+
+  - id: maintenance.performance_marks
+    title: Maintenance performance evaluation marks
+    kpi: true
+    terms: [maintenance_evaluation]
+    keywords: [marks, performance marks, evaluation marks, average marks]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT count(*) AS evaluations,
+             round(avg(pe.je_marks)::numeric, 1)  AS avg_je_marks,
+             round(avg(pe.aee_marks)::numeric, 1) AS avg_aee_marks,
+             round(avg(pe.ee_marks)::numeric, 1)  AS avg_ee_marks
+      FROM jkpwd.maintenance_performance_evaluation pe
+      JOIN jkpwd.maintenance_history h ON h.maintenance_id = pe.maintenance_id
+      JOIN jkpwd.project p ON p.project_id = h.project_id
+      WHERE coalesce(pe.is_deleted, false) = false {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      evaluations: Evaluations
+      avg_je_marks: Avg. JE marks
+      avg_aee_marks: Avg. AEE marks
+      avg_ee_marks: Avg. EE marks
+    answer: "{evaluations} maintenance evaluations average {avg_je_marks} marks at JE level, {avg_aee_marks} at AEE level and {avg_ee_marks} at EE level."
+
+  - id: maintenance.monthly_evaluations
+    title: Maintenance evaluations per month
+    terms: [maintenance]
+    keywords: [trend, per month, monthly, month wise, over time]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT to_char(date_trunc('month', h.evaluation_date), 'YYYY-MM') AS month, count(*) AS evaluations
+      FROM jkpwd.maintenance_history h
+      JOIN jkpwd.project p ON p.project_id = h.project_id
+      WHERE h.evaluation_date IS NOT NULL AND coalesce(h.is_deleted, false) = false {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY month DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 24
+    chart: {type: line, x: month, value: evaluations}
+    featured: true
+    forecast:
+      value: evaluations
+      series: maintenance evaluations
+      advice:
+        decline: "Maintenance evaluations are projected to fall {abs_change_pct}% vs {basis} (to {next_6_total}). Suggested: schedule routine inspections for assets under maintenance contracts before {low_month}."
+        rise: "Maintenance evaluations are projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: line up JE/AEE inspection slots for {peak_month}."
+        stable: "Maintenance evaluations are projected to stay broadly steady ({change_pct}% vs {basis})."
+        seasonal: "Fewest evaluations expected in {low_month}."
+
+  - id: maintenance.top_expenditure
+    title: Works with the highest maintenance expenditure
+    terms: [maintenance, work]
+    keywords: [highest, top, most expensive, maintenance cost]
+    scope: {level: division, column: p.division}
+    filters:
+      division: "p.division = :division"
+    sql: |
+      SELECT p.project_id, p.project_title, d.division_name,
+             round(coalesce(sum(h.maintenance_expenditure),0)::numeric,2) AS maintenance_expenditure,
+             round(coalesce(sum(h.allotted_cost),0)::numeric,2) AS allotted_cost
+      FROM jkpwd.maintenance_history h
+      JOIN jkpwd.project p ON p.project_id = h.project_id
+      LEFT JOIN jkpwd.division d ON d.division_id = p.division
+      WHERE coalesce(h.is_deleted, false) = false {{scope}} {{filters}}
+      GROUP BY p.project_id, p.project_title, d.division_name
+      ORDER BY maintenance_expenditure DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 15
+    chart: {type: hbar, label: project_title, value: maintenance_expenditure}
+    featured: true

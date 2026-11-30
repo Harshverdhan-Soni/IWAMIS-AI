@@ -60,5 +60,6 @@ digests:
     title: Pending approvals across modules
     trigger_terms: [approval_pipeline]
     # fires only when no module-specific term (eot, running_bill, bill_box…) is present
-    unless_terms: [eot, running_bill, bill_box, aa, ts, tender, contractor]
-    templates: [proposal.approval_stage, execution.eot_pipeline, billing.ra_bill_pipeline, billing.bill_box_pipeline]
+    unless_terms: [eot, running_bill, bill_box, aa, ts, tender, contractor, maintenance, road_cutting, building_valuation, atr, snow_clearance, apr]
+    templates: [proposal.approval_stage, execution.eot_pipeline, billing.ra_bill_pipeline, billing.bill_box_pipeline,
+                maintenance.evaluation_pipeline, citizen.road_cutting_pipeline, citizen.valuation_pipeline]

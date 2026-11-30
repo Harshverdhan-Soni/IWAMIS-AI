@@ -1,0 +1,148 @@
+# 10 Safety Audit (Road, Bridge, Buildings) — road safety audits, issues, ATR; road accidents
+module: safety
+templates:
+  - id: safety.kpi_audits
+    title: Road safety audits
+    kpi: true
+    terms: [safety_audit]
+    keywords: [how many audits, audit summary, safety summary]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT count(DISTINCT a.rsa_id)                AS audits,
+             count(DISTINCT a.infrastructure_road_id) AS roads_audited,
+             count(i.issue_id)                       AS issues_raised,
+             count(i.issue_id) FILTER (WHERE i.priority = 1) AS high_priority_issues
+      FROM jkpwd.road_safety_audit a
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = a.infrastructure_road_id
+      LEFT JOIN jkpwd.road_safety_audit_issues i ON i.rsa_id = a.rsa_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      audits: Safety audits
+      roads_audited: Roads audited
+      issues_raised: Issues raised
+      high_priority_issues: High-priority issues (priority code TBC)
+    answer: "{audits} road safety audits covered {roads_audited} roads and raised {issues_raised} issues, {high_priority_issues} of them high priority."
+
+  - id: safety.atr_pipeline
+    title: Safety issues — action taken report (ATR) stage
+    kpi: true
+    terms: [atr, safety_audit]
+    keywords: [atr pending, action taken, pending atr, issues pending]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM jkpwd.road_safety_audit_atr t WHERE t.issue_id = i.issue_id)) AS awaiting_atr,
+             count(*) FILTER (WHERE EXISTS (SELECT 1 FROM jkpwd.road_safety_audit_atr t WHERE t.issue_id = i.issue_id)
+                                AND NOT EXISTS (SELECT 1 FROM jkpwd.road_safety_audit_atr t WHERE t.issue_id = i.issue_id AND t.review_date IS NOT NULL)) AS atr_awaiting_review,
+             count(*) FILTER (WHERE EXISTS (SELECT 1 FROM jkpwd.road_safety_audit_atr t WHERE t.issue_id = i.issue_id AND t.review_date IS NOT NULL)) AS atr_reviewed
+      FROM jkpwd.road_safety_audit_issues i
+      JOIN jkpwd.road_safety_audit a ON a.rsa_id = i.rsa_id
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = a.infrastructure_road_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      awaiting_atr: Awaiting ATR
+      atr_awaiting_review: ATR submitted, awaiting review
+      atr_reviewed: ATR reviewed
+    answer: "{awaiting_atr} safety issues await an action-taken report, {atr_awaiting_review} ATRs await review and {atr_reviewed} have been reviewed."
+    chart: {type: segments, parts: [awaiting_atr, atr_awaiting_review, atr_reviewed]}
+
+  - id: safety.grade_distribution
+    title: Safety audit overall grade
+    terms: [safety_audit]
+    keywords: [grade, grading, rsa grade, audit grade]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT coalesce(g.grade,'(ungraded)') AS rsa_grade, count(*) AS audits
+      FROM jkpwd.road_safety_audit a
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = a.infrastructure_road_id
+      LEFT JOIN jkpwd.rsa_grade g ON g.rsa_grade_id = a.overall_grading
+      WHERE true {{scope}} {{filters}}
+      GROUP BY g.grade
+      ORDER BY audits DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 10
+    chart: {type: hbar, label: rsa_grade, value: audits}
+    featured: true
+
+  - id: safety.kpi_accidents
+    title: Road accidents
+    kpi: true
+    terms: [accident]
+    keywords: [how many accidents, accident summary, fatalities, deaths, killed, injured]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+      district: "x.district = :district"
+    sql: |
+      SELECT count(*) AS accidents,
+             coalesce(sum(x.person_killed),0)              AS persons_killed,
+             coalesce(sum(x.person_grievously_injured),0)  AS grievously_injured,
+             coalesce(sum(x.person_minor_injured),0)       AS minor_injuries
+      FROM jkpwd.road_accident x
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = x.infrastructure_road_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      accidents: Accidents recorded
+      persons_killed: Persons killed
+      grievously_injured: Grievously injured
+      minor_injuries: Minor injuries
+    answer: "{accidents} road accidents are recorded, with {persons_killed} persons killed, {grievously_injured} grievously injured and {minor_injuries} with minor injuries."
+
+  - id: safety.accident_blackspots
+    title: Roads with the most accidents (black-spot candidates)
+    terms: [accident, road]
+    keywords: [black spot, blackspot, most accidents, dangerous roads, accident prone]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT r.road_name, count(*) AS accidents, coalesce(sum(x.person_killed),0) AS persons_killed
+      FROM jkpwd.road_accident x
+      JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = x.infrastructure_road_id
+      WHERE true {{scope}} {{filters}}
+      GROUP BY r.infrastructure_road_id, r.road_name
+      ORDER BY accidents DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 15
+    chart: {type: hbar, label: road_name, value: accidents}
+    featured: true
+
+  - id: safety.monthly_accidents
+    title: Road accidents per month
+    terms: [accident]
+    keywords: [trend, per month, monthly, month wise, over time]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT to_char(date_trunc('month', x.accident_date), 'YYYY-MM') AS month,
+             count(*) AS accidents, coalesce(sum(x.person_killed),0) AS persons_killed
+      FROM jkpwd.road_accident x
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = x.infrastructure_road_id
+      WHERE x.accident_date IS NOT NULL {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY month DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 24
+    chart: {type: line, x: month, value: accidents}
+    featured: true
+    forecast:
+      value: accidents
+      series: road accidents
+      good_direction: down
+      advice:
+        rise: "Road accidents are projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: prioritise safety audits and signage/crash-barrier work on the black-spot roads before {peak_month}; share the list with traffic police."
+        decline: "Road accidents are projected to fall {abs_change_pct}% vs {basis} (to {next_6_total}). Keep closing pending ATRs on audited roads."
+        stable: "Road accidents are projected to stay broadly steady ({change_pct}% vs {basis}); focus on black-spot roads and pending ATRs."
+        seasonal: "Highest accident month expected: {peak_month}."

@@ -166,6 +166,76 @@ terms:
       commence date + elapsed time × 100 ÷ progress%.
     status: TBC        # confirm progress% is physical progress
 
+  employee:
+    synonyms: [employee, employees, staff, workforce, headcount, officers, manpower, personnel]
+    definition: A row in hrms.employee (in service when left_date is empty). Only counts are shown — never personal details.
+    weight: 2
+    status: confirmed
+
+  sanctioned_post:
+    synonyms: [sanctioned post, sanctioned posts, vacancy, vacancies, vacant, shortage, understaffed, sanctioned strength]
+    definition: >
+      Engineering posts sanctioned per office (hrms.posting sanctioned_ce … sanctioned_je) minus
+      engineers in service posted there (designation.engineering = 1).
+    status: TBC        # confirm the engineering flag and sanctioned-column meaning
+
+  apr:
+    synonyms: [apr, annual performance report, acr, performance appraisal]
+    definition: hrms.annual_performance_report — initiated when part-1 date is set, complete when accepted.
+    status: TBC
+
+  transfer:
+    synonyms: [transfer, transfers, posting order, transfer order]
+    definition: hrms.employee_posting_history rows with a transfer order date.
+    status: confirmed
+
+  maintenance:
+    synonyms: [maintenance, routine maintenance, repair, upkeep, defect liability]
+    definition: jkpwd.maintenance_history — maintenance records evaluated by JE → AEE → EE.
+    status: confirmed
+
+  maintenance_evaluation:
+    synonyms: [maintenance evaluation, performance evaluation, maintenance marks, evaluation marks]
+    definition: jkpwd.maintenance_performance_evaluation — marks given by JE, AEE and EE.
+    status: confirmed
+
+  safety_audit:
+    synonyms: [safety audit, road safety audit, rsa, audit, audits, safety]
+    definition: jkpwd.road_safety_audit — audits of roads with issues raised and graded.
+    status: confirmed
+
+  atr:
+    synonyms: [atr, action taken report, action taken, compliance]
+    definition: jkpwd.road_safety_audit_atr — action-taken report against a safety-audit issue; reviewed when review_date is set.
+    status: confirmed
+
+  accident:
+    synonyms: [accident, accidents, crash, crashes, fatality, fatalities, killed, deaths, injured, black spot, blackspot]
+    definition: jkpwd.road_accident — recorded road accidents with persons killed / injured.
+    status: confirmed
+
+  snow_clearance:
+    synonyms: [snow, snow clearance, snow cleared, snowfall, clearing snow, snow cutter]
+    definition: jkpwd.snow_clearance_planning (assigned) and jkpwd.snow_clearance_tracking (cleared, length, times).
+    unit: TBC          # length_of_clearance — km or m
+    status: TBC
+
+  grievance:
+    synonyms: [grievance, grievances, complaint, complaints, citizen complaint, public complaint]
+    definition: jkpwd.complaint — citizen grievances; acted upon when a redressal date is recorded. Citizen identity is never shown.
+    weight: 2
+    status: TBC        # status codes to confirm
+
+  road_cutting:
+    synonyms: [road cutting, road cut, cutting permission, road cutting permission, utility cutting]
+    definition: jkpwd.road_cutting — applications to cut roads for utilities (inspection → verification → approval).
+    status: confirmed
+
+  building_valuation:
+    synonyms: [building valuation, valuation, valuation request, valuation report]
+    definition: jkpwd.building_valuation_application — citizen requests for building valuation (JE → AEE → EE).
+    status: confirmed
+
   pci:
     synonyms: [pci, pavement condition, road condition, condition index]
     definition: infrastructure_road.pci_value (Pavement Condition Index).

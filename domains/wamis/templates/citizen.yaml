@@ -1,0 +1,151 @@
+# 12 Citizen's Charter — grievances, road-cutting permissions, building valuation.
+# Citizen names / phone / address / e-mail are denied in schema_map.pii_denylist.
+module: citizen
+templates:
+  - id: citizen.kpi_grievances
+    title: Citizen grievances
+    kpi: true
+    terms: [grievance]
+    keywords: [how many complaints, complaint summary, grievance summary]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+      district: "g.district = :district"
+    sql: |
+      SELECT count(*) AS grievances,
+             count(*) FILTER (WHERE g.last_readdressed_date IS NOT NULL) AS acted_upon,
+             count(*) FILTER (WHERE g.escalated_date IS NOT NULL)        AS escalated,
+             count(*) FILTER (WHERE g.complaint_date >= current_date - 30) AS received_last_30_days
+      FROM jkpwd.complaint g
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = g.infrastructure_road_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      grievances: Grievances received
+      acted_upon: Acted upon (redressal recorded)
+      escalated: Escalated
+      received_last_30_days: Received (last 30 days)
+    answer: "{grievances} citizen grievances were received; {acted_upon} have a redressal recorded and {escalated} were escalated. {received_last_30_days} arrived in the last 30 days."
+
+  - id: citizen.by_type
+    title: Grievances by type
+    terms: [grievance]
+    keywords: [by type, type wise, kind of complaints, category]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT coalesce(tc.type_of_complaint_name,'(unspecified)') AS complaint_type, count(*) AS grievances
+      FROM jkpwd.complaint g
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = g.infrastructure_road_id
+      LEFT JOIN jkpwd.type_of_complaint tc ON tc.type_of_complaint_id = g.type_of_complaint
+      WHERE true {{scope}} {{filters}}
+      GROUP BY tc.type_of_complaint_name
+      ORDER BY grievances DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 12
+    chart: {type: hbar, label: complaint_type, value: grievances}
+    featured: true
+
+  - id: citizen.monthly_grievances
+    title: Grievances received per month
+    terms: [grievance]
+    keywords: [trend, per month, monthly, month wise, over time]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT to_char(date_trunc('month', g.complaint_date), 'YYYY-MM') AS month, count(*) AS grievances
+      FROM jkpwd.complaint g
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = g.infrastructure_road_id
+      WHERE g.complaint_date IS NOT NULL {{scope}} {{filters}}
+      GROUP BY 1
+      ORDER BY month DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 24
+    chart: {type: line, x: month, value: grievances}
+    featured: true
+    forecast:
+      value: grievances
+      series: citizen grievances
+      good_direction: down
+      advice:
+        rise: "Citizen grievances are projected to rise {change_pct}% vs {basis} (to {next_6_total}). Suggested: clear grievances without a recorded redressal and review the top grievance types for root causes before {peak_month}."
+        decline: "Citizen grievances are projected to fall {abs_change_pct}% vs {basis} (to {next_6_total})."
+        stable: "Citizen grievances are projected to stay broadly steady ({change_pct}% vs {basis}); keep redressal within charter timelines."
+        seasonal: "Most grievances expected around {peak_month}."
+
+  - id: citizen.road_cutting_pipeline
+    title: Road-cutting permissions — stage (inspection → verification → approval)
+    kpi: true
+    terms: [road_cutting, approval_pipeline]
+    keywords: [road cutting pending, permission pending, road cutting status]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT count(*) FILTER (WHERE rc.inspection_date IS NULL)                                    AS awaiting_inspection,
+             count(*) FILTER (WHERE rc.inspection_date IS NOT NULL AND rc.virification_date IS NULL) AS awaiting_verification,
+             count(*) FILTER (WHERE rc.virification_date IS NOT NULL AND rc.approval_date IS NULL)  AS awaiting_approval,
+             count(*) FILTER (WHERE rc.approval_date IS NOT NULL)                                  AS approved
+      FROM jkpwd.road_cutting rc
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = rc.infrastructure_road_id
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      awaiting_inspection: Awaiting site inspection
+      awaiting_verification: Inspected, awaiting verification
+      awaiting_approval: Verified, awaiting approval
+      approved: Approved
+    answer: "Of road-cutting applications, {awaiting_inspection} await site inspection, {awaiting_verification} await verification, {awaiting_approval} await approval and {approved} are approved."
+    chart: {type: segments, parts: [awaiting_inspection, awaiting_verification, awaiting_approval, approved]}
+
+  - id: citizen.road_cutting_by_utility
+    title: Road-cutting applications by utility
+    terms: [road_cutting]
+    keywords: [by utility, utility wise, which utility, fees, charges]
+    scope: {level: division, column: r.division_id}
+    filters:
+      division: "r.division_id = :division"
+    sql: |
+      SELECT coalesce(uc.utility_category_name,'(unspecified)') AS utility_category, count(*) AS applications,
+             round(coalesce(sum(rc.length),0)::numeric,2) AS total_length,
+             round(coalesce(sum(rc.payment_amount),0)::numeric,2) AS fees_received
+      FROM jkpwd.road_cutting rc
+      LEFT JOIN jkpwd.infrastructure_road r ON r.infrastructure_road_id = rc.infrastructure_road_id
+      LEFT JOIN jkpwd.road_cutting_utility_category uc ON uc.utility_category_id = rc.utility_category
+      WHERE true {{scope}} {{filters}}
+      GROUP BY uc.utility_category_name
+      ORDER BY applications DESC
+      LIMIT :limit
+    shape: table
+    default_limit: 12
+    chart: {type: hbar, label: utility_category, value: applications}
+    featured: true
+
+  - id: citizen.valuation_pipeline
+    title: Building-valuation requests — stage (JE → AEE → EE → approved)
+    kpi: true
+    terms: [building_valuation, approval_pipeline]
+    keywords: [valuation pending, valuation status]
+    scope: {level: division, column: b.division}
+    filters:
+      division: "b.division = :division"
+      district: "b.district = :district"
+    sql: |
+      SELECT count(*) FILTER (WHERE b.application_processing_date_je IS NULL)                                              AS awaiting_je,
+             count(*) FILTER (WHERE b.application_processing_date_je IS NOT NULL AND b.application_processing_date_aee IS NULL) AS awaiting_aee,
+             count(*) FILTER (WHERE b.application_processing_date_aee IS NOT NULL AND nullif(trim(b.approved_by),'') IS NULL)  AS awaiting_ee_approval,
+             count(*) FILTER (WHERE nullif(trim(b.approved_by),'') IS NOT NULL)                                               AS approved
+      FROM jkpwd.building_valuation_application b
+      WHERE true {{scope}} {{filters}}
+    shape: scalar
+    labels:
+      awaiting_je: Awaiting JE
+      awaiting_aee: With AEE
+      awaiting_ee_approval: Awaiting EE approval
+      approved: Valuation issued
+    answer: "Of building-valuation requests, {awaiting_je} await JE processing, {awaiting_aee} are with the AEE, {awaiting_ee_approval} await EE approval and {approved} have been issued."
+    chart: {type: segments, parts: [awaiting_je, awaiting_aee, awaiting_ee_approval, approved]}

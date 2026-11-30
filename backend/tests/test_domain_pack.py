@@ -16,7 +16,8 @@ def pack():
 def test_loads(pack):
     assert len(pack.templates) >= 20
     assert {m["id"] for m in pack.enabled_modules} == {
-        "contractor", "infrastructure", "proposal", "tendering", "execution", "quality", "billing"}
+        "hr", "contractor", "infrastructure", "proposal", "tendering", "execution", "quality", "billing",
+        "maintenance", "safety", "snow", "citizen"}
 
 
 def test_every_enabled_module_has_kpi(pack):
@@ -48,7 +49,7 @@ def test_rejects_pii(pack):
 
 
 def test_rejects_non_allowlisted_table(pack):
-    errs = validate_template(_t("SELECT count(*) FROM hrms.employee e WHERE true {{scope}}",
+    errs = validate_template(_t("SELECT count(*) FROM hrms.emp_salary e WHERE true {{scope}}",
                                 scope={"level": "public"}), pack.schema_map, pack.snapshot)
     assert any("allowlist" in e for e in errs)
 
@@ -77,3 +78,14 @@ def test_rejects_bad_chart(pack):
     t = pack.templates["proposal.by_scheme"]
     bad = Template(**{**t.__dict__, "chart": {"type": "hbar", "label": "scheme_name", "value": "nope"}})
     assert validate_chart(bad)
+
+
+def test_hr_is_state_only_and_never_selects_personal_columns(pack):
+    for t in pack.templates_for("hr"):
+        assert t.scope["level"] == "state", t.id
+    errs = validate_template(_t("SELECT e.aadhar_no, e.birth_date FROM hrms.employee e WHERE true {{scope}}",
+                                scope={"level": "state"}), pack.schema_map, pack.snapshot)
+    assert sum("PII" in e for e in errs) == 2
+    errs = validate_template(_t("SELECT g.mobile_number FROM jkpwd.complaint g WHERE true {{scope}}",
+                                scope={"level": "public"}), pack.schema_map, pack.snapshot)
+    assert any("PII" in e for e in errs)

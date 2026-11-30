@@ -34,9 +34,22 @@ FIRMS = ["Sharma", "Bhat", "Wani", "Gupta", "Mir", "Kotwal", "Dogra", "Lone", "R
 FIRM_SUFFIX = ["Constructions", "Infra Pvt. Ltd.", "& Sons Builders", "Engineering Works", "Infratech"]
 MONITORS = ["Executive Engineer (QC)", "Assistant Executive Engineer (QC)", "State Quality Monitor", "Junior Engineer (QC)"]
 
+DESIGNATIONS = ["Junior Engineer", "Assistant Engineer", "Assistant Executive Engineer", "Executive Engineer",
+                "Superintending Engineer", "Chief Engineer", "Draftsman", "Head Draftsman", "Accounts Assistant",
+                "Divisional Accountant", "Senior Assistant", "Work Inspector"]
+OFFICES = ["R&B Division Jammu South", "R&B Division Kathua", "R&B Division Udhampur", "R&B Division Srinagar",
+           "R&B Division Anantnag", "R&B Division Baramulla", "R&B Division Rajouri", "Mechanical Division Jammu",
+           "Circle Office Jammu", "Circle Office Srinagar"]
+COMPLAINT_TYPES = ["Potholes / road surface", "Waterlogging / drainage", "Street-light / road furniture",
+                   "Encroachment on road", "Unsafe road cutting", "Delay in work", "Building maintenance"]
+UTILITIES = ["Water supply pipeline", "Optical fibre cable", "Electric cable (LT/HT)", "Sewerage line", "Gas pipeline"]
+RSA_GRADES = ["Safe", "Needs minor improvement", "Needs major improvement", "Unsafe — urgent action"]
+
 GROUP_KEYS = {"division_name": [n for _, n in DIVISIONS], "scheme_name": [n for _, n in SCHEMES],
               "class": [n for _, n in CLASSES], "grade": GRADES + ["(ungraded)"],
-              "road_category": [n for _, n in ROAD_CATS], "department": DEPTS}
+              "road_category": [n for _, n in ROAD_CATS], "department": DEPTS,
+              "designation": DESIGNATIONS, "office": OFFICES, "complaint_type": COMPLAINT_TYPES,
+              "utility_category": UTILITIES, "rsa_grade": RSA_GRADES, "road_name": [r + " Road" for r in ROADS]}
 
 
 def _rng(*parts) -> random.Random:
@@ -122,12 +135,21 @@ def _scalar(t: Template, r: random.Random, scale: float) -> dict:
     out = {}
     base = max(20, int(r.uniform(300, 1800) * scale))
     total = prev = prev_amt = None
-    small = ("awaiting", "delayed", "expired", "expiring", "terminated", "blacklisted", "joint", "last_", "barred", "slip")
+    small = ("awaiting", "delayed", "expired", "expiring", "terminated", "blacklisted", "joint", "last_", "barred", "slip",
+             "killed", "escalated", "high_priority", "left_", "joined_")
     for k in t.labels:
         kl = k.lower()
-        if kl.startswith("avg"):
+        if "marks" in kl:
+            out[k] = round(r.uniform(58, 86), 1)
+        elif "hours" in kl:
+            out[k] = round(r.uniform(6, 30), 1)
+        elif kl.startswith("avg"):
             out[k] = round(r.uniform(38, 68), 1)
-        elif any(x in kl for x in ("amount", "cost", "value")):
+        elif "hours" in kl:
+            out[k] = round(r.uniform(6, 30), 1)
+        elif "marks" in kl:
+            out[k] = round(r.uniform(58, 86), 1)
+        elif any(x in kl for x in ("amount", "cost", "value", "expenditure")):
             # later amounts are a share of the first (allotted <= estimated, passed <= received)
             prev_amt = round(base * r.uniform(9, 40) * 10000, 2) if prev_amt is None else round(prev_amt * r.uniform(.72, .97), 2)
             out[k] = prev_amt
@@ -154,6 +176,18 @@ def _stages(t: Template, r: random.Random, scale: float) -> dict:
     return {k: out.get(k, 0) for k in t.labels}
 
 
+def _split_parts(row: dict, r: random.Random) -> dict:
+    """Asset-type breakdowns (roads/bridges/buildings maintained) split the total."""
+    parts = [k for k in row if k.endswith("_maintained")]
+    total_key = next(iter(row))
+    if parts:
+        w = [r.uniform(.5, 1.5) for _ in parts]
+        tot = row[total_key]
+        for k, x in zip(parts, w):
+            row[k] = int(tot * x / sum(w))
+    return row
+
+
 def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
     key = (t.id, p.scope_level, tuple(sorted(p.scope_ids)), tuple(sorted((k, str(v)) for k, v in params.items())))
     r = _rng(*key)
@@ -161,7 +195,7 @@ def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
     if t.shape == "scalar":
         if t.chart and t.chart.get("type") == "segments" and set(t.chart["parts"]) == set(t.labels):
             return [_stages(t, r, scale)]
-        return [_scalar(t, r, scale)]
+        return [_split_parts(_scalar(t, r, scale), r)]
     cols = output_columns(t.sql)
     limit = max(1, min(int(params.get("limit") or t.default_limit), 200))
     if cols and cols[0] == "month":                      # monthly trend series
@@ -175,6 +209,14 @@ def rows_for(t: Template, p: Principal, params: dict) -> list[dict]:
         if group:
             row[group] = GROUP_KEYS[group][i]
         rows.append(row)
+    if {"sanctioned_posts", "engineers_posted", "vacant_posts"} <= set(cols):    # vacancy = sanctioned − posted
+        for i, row in enumerate(rows):
+            rr = _rng(*key, "vac", i)
+            sanc = rr.randint(12, 60); posted = int(sanc * rr.uniform(.55, .97))
+            row.update(sanctioned_posts=sanc, engineers_posted=posted, vacant_posts=sanc - posted)
+    if "persons_killed" in cols and "accidents" in cols:
+        for i, row in enumerate(rows):
+            row["persons_killed"] = max(0, int(row["accidents"] * _rng(*key, "k", i).uniform(.1, .35)))
     if "projected_slip_days" in cols:        # delay-risk coherence: due in future, projected = due + slip
         for i, row in enumerate(rows):
             rr = _rng(*key, "risk", i)
@@ -196,9 +238,13 @@ def _monthly(t: Template, cols: list, r: random.Random, scale: float, limit: int
     n = min(limit, 36)
     y, m = 2025, 12
     base = r.uniform(20, 60) * max(scale, .25)
+    winter = t.module == "snow"            # snow clearance peaks Dec–Feb, ~zero in summer
     rows = []
     for i in range(n):
-        season = 1 + .35 * math.sin((m - 4) / 12 * 2 * math.pi)
+        if winter:
+            season = max(0.0, math.cos((m - 1) / 12 * 2 * math.pi)) ** 1.5 * 2.2 + 0.02
+        else:
+            season = 1 + .35 * math.sin((m - 4) / 12 * 2 * math.pi)
         level = base * (1 + .015 * (n - i)) * season * r.uniform(.85, 1.15)
         row = {"month": f"{y}-{m:02d}"}
         for c in cols[1:]:
@@ -207,6 +253,10 @@ def _monthly(t: Template, cols: list, r: random.Random, scale: float, limit: int
                 row[c] = round(level * r.uniform(9, 14) * 100000, 2)
             elif "days" in cl:
                 row[c] = int(level * r.uniform(8, 14))
+            elif "killed" in cl:
+                row[c] = max(0, int(level * r.uniform(.12, .3)))
+            elif "km" in cl or "length" in cl:
+                row[c] = round(level * r.uniform(3, 6), 2)
             else:
                 row[c] = max(0, int(level))
         rows.append(row)

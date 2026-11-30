@@ -9,6 +9,9 @@
 #  Fail-closed: a template whose scope column does not match the user's
 #  scope level is refused (see engine/auth/rbac.py).
 #
+#  HR (01) holds employee data: only state-level roles (admin, DCW, CE) see it,
+#  and its analyses are aggregates with personal columns denied (schema_map).
+#
 #  TODO (after restore): SE → circle and CE → zone mappings. Until the
 #  circle→division relation is confirmed, SE/CE users are created with an
 #  explicit list of division ids (scope_level: divisions).
@@ -34,22 +37,22 @@ roles:
 
   se:
     label: Superintending Engineer
-    modules: "*"
+    modules: [contractor, infrastructure, proposal, tendering, execution, quality, billing, maintenance, safety, snow, citizen]
     scope_level: divisions
 
   ee:
     label: Executive Engineer
-    modules: "*"
+    modules: [contractor, infrastructure, proposal, tendering, execution, quality, billing, maintenance, safety, snow, citizen]
     scope_level: divisions
 
   aee:
     label: Assistant Executive Engineer
-    modules: [proposal, tendering, execution, quality, infrastructure, contractor]
+    modules: [proposal, tendering, execution, quality, infrastructure, contractor, maintenance, safety, snow, citizen]
     scope_level: divisions
 
   je:
     label: Junior Engineer
-    modules: [proposal, execution, quality, infrastructure]
+    modules: [proposal, execution, quality, infrastructure, maintenance, safety, snow]
     scope_level: divisions
 
   accounts:
@@ -59,5 +62,5 @@ roles:
 
   qc_monitor:
     label: Quality Control Monitor
-    modules: [quality, execution, infrastructure]
+    modules: [quality, execution, infrastructure, maintenance, safety]
     scope_level: state
